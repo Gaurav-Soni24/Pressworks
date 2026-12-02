@@ -34,12 +34,18 @@ export async function advanceOrder(orderId, admin, { to, note }) {
       throw ApiError.conflict('Print files are not ready yet — regenerate them before production');
   }
 
-  await moveToStage(order, to, { by: admin._id, note });
+  // Conditional on the stage we validated against: if another admin moved the
+  // job in the meantime, nothing matches and this request gets a 409 instead
+  // of skipping or repeating a stage.
+  const update = { $set: { stage: to }, $push: { stageHistory: { stage: to, by: admin._id, note } } };
+  if (to === 'completed') update.$set.completedAt = new Date();
+  const moved = await Order.findOneAndUpdate({ _id: order._id, stage: order.stage }, update, { returnDocument: 'after' });
+  if (!moved) throw ApiError.conflict('This job was just updated by someone else — refresh and try again');
 
   const customer = await User.findById(order.customer);
   if (customer) {
-    if (to === 'completed') emails.orderCompleted(order, customer);
-    else emails.stageChanged(order, customer, STAGE_LABELS[to]);
+    if (to === 'completed') emails.orderCompleted(moved, customer);
+    else emails.stageChanged(moved, customer, STAGE_LABELS[to]);
   }
-  return order;
+  return moved;
 }

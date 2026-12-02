@@ -94,7 +94,7 @@ export function OrderRows({ orders, actions }) {
               </div>
             </Link>
             <div className="mt-3 flex items-center justify-between">
-              <Link to={`/account/orders/${order._id}`} className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-2">
+              <Link to={`/account/orders/${order._id}`} className="inline-flex min-h-10 items-center gap-1 pr-2 text-sm font-medium text-ink-2">
                 View <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <RowActions order={order} actions={actions} />

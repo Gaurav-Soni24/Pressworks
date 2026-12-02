@@ -48,7 +48,7 @@ export default function LoginPage() {
       footer={
         <>
           New to Pressworks?{' '}
-          <Link to={`/register${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="font-medium text-ink underline-offset-4 hover:underline">
+          <Link to={`/register${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="inline-block py-2 font-medium text-ink underline-offset-4 hover:underline">
             Create an account
           </Link>
         </>

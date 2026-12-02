@@ -63,7 +63,7 @@ export default function CheckoutPage() {
   return (
     <div className="container-page pt-6 pb-8 sm:pt-8">
       <div className="flex items-center justify-between gap-4 border-b border-ink pb-3 font-mono text-2xs tracking-[0.14em] text-muted uppercase">
-        <Link to="/account/orders" className="inline-flex items-center gap-1.5 hover:text-ink">
+        <Link to="/account/orders" className="-my-3.5 inline-flex items-center gap-1.5 py-3.5 hover:text-ink dense:my-0 dense:py-0">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Your orders
         </Link>
         <span className="num">

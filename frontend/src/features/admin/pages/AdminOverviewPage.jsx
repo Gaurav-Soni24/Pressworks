@@ -154,7 +154,7 @@ export default function AdminOverviewPage() {
                     <li key={d.key} className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <DivisionGlyph divisionKey={d.key} className="h-5 w-5 shrink-0 text-muted" />
-                        <Link to={`/admin/jobs?division=${d.key}&view=all`} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
+                        <Link to={`/admin/jobs?division=${d.key}&view=all`} className="min-w-0 flex-1 truncate py-2.5 text-sm dense:py-1 font-medium hover:underline">
                           {d.name}
                         </Link>
                         <span className="num text-sm font-medium">{money(d.revenue)}</span>

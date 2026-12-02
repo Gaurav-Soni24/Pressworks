@@ -159,11 +159,11 @@ export default function JobDetailPage() {
             <div className="space-y-1 p-5 text-sm">
               <p className="font-medium">{customer.name}</p>
               {customer.company && <p className="text-ink-2">{customer.company}</p>}
-              <a href={`mailto:${customer.email}`} className="block text-ink-2 hover:underline">
+              <a href={`mailto:${customer.email}`} className="block py-2.5 text-ink-2 dense:py-1 hover:underline">
                 {customer.email}
               </a>
               {customer.phone && <p className="text-ink-2">{customer.phone}</p>}
-              <Link to={`/admin/jobs?customer=${customer._id}&view=all`} className="mt-2 inline-block text-[13px] font-medium text-accent-ink hover:underline">
+              <Link to={`/admin/jobs?customer=${customer._id}&view=all`} className="inline-block py-3 text-sm dense:mt-1 dense:py-2 dense:text-[13px] font-medium text-accent-ink hover:underline">
                 All jobs for this customer
               </Link>
             </div>

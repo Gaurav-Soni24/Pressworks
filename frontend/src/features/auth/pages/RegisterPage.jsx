@@ -53,7 +53,7 @@ export default function RegisterPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="font-medium text-ink underline-offset-4 hover:underline">
+          <Link to={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="inline-block py-2 font-medium text-ink underline-offset-4 hover:underline">
             Sign in
           </Link>
         </>

@@ -25,7 +25,11 @@ Import alias: `@/` = `src/`.
 - **Components never build URLs or call axios.** Add a function to `services/index.js` and use it via `useQuery(keys.x, …)` / `useMutation`. After a mutation, invalidate the matching keys from `lib/queryClient.js`.
 - **Use the design system.** Reach for `components/ui` (exported from `components/ui/index.js`) before writing a new primitive. Use theme tokens (`bg-paper`, `text-ink`, `bg-accent`, `font-display`, …), never raw hex values. The look is "boutique industrial": warm paper base, ink text, one vermilion accent for every call to action (PRD §12).
 - **Editorial vocabulary.** For storefront pages, compose with `components/shared/Editorial.jsx` (`SectionHead`, `Reveal`, `CropMarks`, `RegMark`, `Marquee`), the `text-display-0/1/2` sizes and the mono meta rule at the top of the page. Use real gallery imagery via `features/catalog/hooks/useWorkImages.js`; never stock photos. Admin stays dense and uses the same tokens. See `notes/07-decisions-and-tradeoffs.md` §7.4.
-- **Mobile-first** (PRD §13): build the small-screen layout first and add `sm:`/`md:`/`lg:` for larger. Test at 375 px.
+- **Mobile-first** (PRD §13): build the small-screen layout first and add `sm:`/`md:`/`lg:` for larger.
+  - Base styles are the phone styles: tap targets of at least 44px and input text of at least 16px.
+  - Tighten density only with `dense:` (wide screen and fine pointer), never with `sm:`.
+  - Never hide an action or price below a breakpoint without a phone equivalent.
+  - Test at 320 and 375 px.
 - **Pricing, validation, text fitting and SVG layout come from `@pressworks/shared`.** Never re-implement them. The browser price is a preview; the server recomputes it.
 - **Money** arrives as integer pence. Display it with `money()` from `lib/format.js`. Sizes are millimetres.
 - **Auth** uses an httpOnly cookie, so tokens are never stored in JS. Route guards are UX only; the API enforces roles. Customers must never see production-file UI (PRD §10).

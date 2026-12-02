@@ -8,7 +8,8 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       NODE_ENV: 'test',
-      MONGODB_URI: process.env.MONGODB_TEST_URI ?? 'mongodb://127.0.0.1:27017/pressworks_test',
+      DATABASE_URL: process.env.DATABASE_TEST_URL ?? 'pglite://memory',
+      STORAGE_DRIVER: 'local',
       JWT_SECRET: 'test-secret-that-is-long-enough-for-validation-123',
       STORAGE_DIR: './storage-test',
       PAYMENT_PROVIDER: 'demo',

@@ -5,17 +5,20 @@
  *
  *   npm run seed            (refuses to run when NODE_ENV=production)
  */
-import fs from 'node:fs/promises';
-import mongoose from 'mongoose';
 import sharp from 'sharp';
 import { instantiateTemplate } from '@pressworks/shared';
-import { connectDatabase } from '../config/db.js';
+import { connectDatabase, disconnectDatabase, one, query } from '../db/index.js';
+import { migrate, resetSchema } from '../db/migrate.js';
 import { env } from '../config/env.js';
 import { ASSET_KINDS, ROLES } from '../constants/index.js';
-import { Division, GalleryItem, Order, Product, Proof, Template, User } from '../models/index.js';
+import * as catalog from '../repositories/catalog.js';
+import * as orderRepo from '../repositories/orders.js';
+import * as proofRepo from '../repositories/proofs.js';
 import { renderDesignPng } from '../render/renderPng.js';
 import { saveUpload } from '../services/assetService.js';
+import { createUser } from '../services/authService.js';
 import { createOrder, reorder } from '../services/orderService.js';
+import { storage } from '../services/storageService.js';
 import { markPaid } from '../services/paymentService.js';
 import { advanceOrder } from '../services/pipelineService.js';
 import { approveProof, requestChanges } from '../services/proofService.js';
@@ -96,7 +99,7 @@ const GALLERY = [
 async function waitForFiles(orderId, timeoutMs = 120000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const order = await Order.findById(orderId).select('productionFiles.status');
+    const order = await orderRepo.find(orderId);
     if (['ready', 'failed'].includes(order.productionFiles.status)) return order.productionFiles.status;
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -105,10 +108,8 @@ async function waitForFiles(orderId, timeoutMs = 120000) {
 
 async function backdate(orderId, daysAgo) {
   const at = new Date(Date.now() - daysAgo * DAY - Math.floor(Math.random() * 8) * 60 * 60 * 1000);
-  await Order.collection.updateOne(
-    { _id: orderId },
-    { $set: { createdAt: at, 'payment.paidAt': new Date(at.getTime() + 20 * 60 * 1000), 'stageHistory.$[].at': at } },
-  );
+  await query('update orders set created_at = $2, paid_at = $3 where id = $1', [orderId, at, new Date(at.getTime() + 20 * 60 * 1000)]);
+  await query('update order_stage_history set at = $2 where order_id = $1', [orderId, at]);
 }
 
 async function main() {
@@ -118,23 +119,24 @@ async function main() {
   }
   await connectDatabase();
   console.log('Resetting database and storage…');
-  await mongoose.connection.dropDatabase();
-  await fs.rm(env.STORAGE_DIR, { recursive: true, force: true });
-  await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).syncIndexes()));
+  await resetSchema();
+  await migrate();
+  await storage.clear();
 
   // Accounts
-  const admin = await User.create(ACCOUNTS.admin);
-  const demo = await User.create({ ...ACCOUNTS.customer, role: ROLES.CUSTOMER });
-  const others = await Promise.all(ACCOUNTS.others.map((u) => User.create({ ...u, role: ROLES.CUSTOMER })));
+  const admin = await createUser(ACCOUNTS.admin);
+  const demo = await createUser({ ...ACCOUNTS.customer, role: ROLES.CUSTOMER });
+  const others = await Promise.all(ACCOUNTS.others.map((u) => createUser({ ...u, role: ROLES.CUSTOMER })));
 
   // Catalogue
   const divisions = new Map();
-  for (const d of DIVISIONS) divisions.set(d.key, await Division.create(d));
+  for (const d of DIVISIONS) divisions.set(d.key, await catalog.createDivision(d));
   const products = new Map();
   for (const [index, { templates, division, ...data }] of PRODUCTS.entries()) {
-    const product = await Product.create({ ...data, division: divisions.get(division)._id, sortOrder: index });
-    const saved = await Template.insertMany(templates.map((tpl) => ({ ...tpl, product: product._id })));
-    products.set(product.slug, { product: await product.populate('division'), templates: saved });
+    const product = await catalog.createProduct({ ...data, division: divisions.get(division)._id, sortOrder: index });
+    const saved = [];
+    for (const tpl of templates) saved.push(await catalog.createTemplate({ ...tpl, product: product._id }));
+    products.set(product.slug, { product, templates: saved });
   }
   console.log(`Catalogue: ${divisions.size} divisions, ${products.size} products`);
 
@@ -146,7 +148,7 @@ async function main() {
     const png = await renderDesignPng(design, { dpi: 200, row: item.row });
     const shot = await productShot(png, { ...size, cornerRadiusMm: product.print.cornerRadiusMm }, item.backdrop);
     const asset = await saveUpload(fakeFile(`${item.slug}-${index}.jpg`, 'image/jpeg', shot), { owner: admin._id, kind: ASSET_KINDS.GALLERY });
-    await GalleryItem.create({ division: product.division._id, product: product._id, title: item.title, client: item.client, specs: item.specs, image: asset._id, sortOrder: index });
+    await catalog.createGalleryItem({ division: product.division._id, product: product._id, title: item.title, client: item.client, specs: item.specs, image: asset._id, sortOrder: index });
   }
   console.log(`Gallery: ${GALLERY.length} pieces rendered`);
 
@@ -172,7 +174,7 @@ async function main() {
 
   const pay = (order) => markPaid(order._id, { provider: 'demo', reference: `DEMO-SEED-${order.orderNumber}` });
   const approveLatest = async (order, customer) => {
-    const proof = await Proof.findOne({ order: order._id }).sort({ version: -1 });
+    const proof = await proofRepo.latestForOrder(order._id);
     await approveProof(proof._id, customer, { ip: '127.0.0.1' });
     await waitForFiles(order._id);
   };
@@ -221,26 +223,26 @@ async function main() {
 
   const labels = await designOrder(others[0], 'roll-labels', { quantity: 750 });
   await pay(labels);
-  const labelProof = await Proof.findOne({ order: labels._id });
+  const labelProof = await proofRepo.latestForOrder(labels._id);
   await requestChanges(labelProof._id, others[0], { message: 'Please change the weight to 454 g and use “Heather” as the variety.' });
 
   await designOrder(demo, 'self-inking-stamps', { quantity: 2, overrides: { company: { text: 'NORTHSIDE RUNNING CLUB' }, address: { text: '4 Mill Lane, Leeds LS6 2AB' } } }); // unpaid quote
 
-  const trophyOriginal = await Order.findOne({ customer: demo._id, 'productSnapshot.slug': 'trophy-plates' });
+  const trophyOriginal = await one("select id as _id from orders where customer_id = $1 and product_slug = 'trophy-plates' order by created_at limit 1", [demo._id]);
   const repeat = await reorder(trophyOriginal._id, demo);
   await pay(repeat); // reorder: approval carried over, files generated automatically
   await waitForFiles(repeat._id);
 
-  const count = await Order.countDocuments();
+  const { count } = await one('select count(*)::int as count from orders');
   console.log(`Orders: ${count} created through the live pipeline`);
   console.log('\nDemo accounts');
   console.log(`  Admin     ${ACCOUNTS.admin.email} / ${ACCOUNTS.admin.password}`);
   console.log(`  Customer  ${ACCOUNTS.customer.email} / ${ACCOUNTS.customer.password}`);
-  await mongoose.disconnect();
+  await disconnectDatabase();
 }
 
 main().catch(async (err) => {
   console.error(err);
-  await mongoose.disconnect();
+  await disconnectDatabase();
   process.exit(1);
 });

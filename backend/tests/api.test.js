@@ -1,11 +1,13 @@
 import fs from 'node:fs/promises';
-import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { connectDatabase } from '../src/config/db.js';
+import { connectDatabase, disconnectDatabase } from '../src/db/index.js';
+import { migrate, resetSchema } from '../src/db/migrate.js';
 import { env } from '../src/config/env.js';
-import { Division, Order, Product, User } from '../src/models/index.js';
+import * as catalog from '../src/repositories/catalog.js';
+import * as orders from '../src/repositories/orders.js';
+import { createUser } from '../src/services/authService.js';
 
 const app = createApp();
 let product;
@@ -23,7 +25,7 @@ const insideDesign = (text = 'CITY 10K') => ({
 
 async function waitForFiles(orderId) {
   for (let i = 0; i < 200; i += 1) {
-    const order = await Order.findById(orderId);
+    const order = await orders.find(orderId);
     if (['ready', 'failed'].includes(order.productionFiles.status)) return order;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -38,10 +40,11 @@ async function signUp(agent, email) {
 
 beforeAll(async () => {
   await connectDatabase();
-  await mongoose.connection.dropDatabase();
+  await resetSchema();
+  await migrate();
   await fs.rm(env.STORAGE_DIR, { recursive: true, force: true });
-  const division = await Division.create({ key: 'race-numbers', name: 'Race & Event Numbers' });
-  product = await Product.create({
+  const division = await catalog.createDivision({ key: 'race-numbers', name: 'Race & Event Numbers' });
+  product = await catalog.createProduct({
     division: division._id,
     name: 'Race Bibs',
     slug: 'race-bibs',
@@ -52,7 +55,7 @@ beforeAll(async () => {
     print: { bleedMm: 3, safeMarginMm: 6, dpi: 150 },
     supportsVariableData: true,
   });
-  await User.create({ name: 'Admin', email: 'admin@test.dev', password: 'Admin@12345', role: 'admin' });
+  await createUser({ name: 'Admin', email: 'admin@test.dev', password: 'Admin@12345', role: 'admin' });
 
   admin = request.agent(app);
   await admin.post('/api/auth/login').send({ email: 'admin@test.dev', password: 'Admin@12345' }).expect(200);
@@ -61,8 +64,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
+  await disconnectDatabase();
   await fs.rm(env.STORAGE_DIR, { recursive: true, force: true });
 });
 

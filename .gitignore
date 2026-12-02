@@ -26,3 +26,5 @@ msg.txt
 *.pdf
 !frontend/public/**/*.pdf
 backend/storage-test/
+
+.pg-data/

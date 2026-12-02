@@ -26,7 +26,8 @@ api.get('/health', (_req, res) => res.json({ success: true, message: 'ok', data:
 api.post('/auth/register', authLimiter, validate({ body: v.registerSchema }), auth.register);
 api.post('/auth/login', authLimiter, validate({ body: v.loginSchema }), auth.login);
 api.post('/auth/logout', auth.logout);
-api.get('/auth/me', authenticate, auth.me);
+// Session probe: 200 with user:null for visitors, so a guest page load isn't an error.
+api.get('/auth/me', optionalAuth, auth.me);
 api.patch('/auth/me', authenticate, validate({ body: v.profileSchema }), auth.updateProfile);
 api.patch('/auth/me/password', authenticate, authLimiter, validate({ body: v.passwordSchema }), auth.changePassword);
 

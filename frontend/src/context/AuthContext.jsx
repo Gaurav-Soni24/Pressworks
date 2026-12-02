@@ -14,33 +14,41 @@ export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const { data: user, isLoading } = useQuery({
     queryKey: keys.me,
-    queryFn: () => authApi.me().catch((err) => (err.status === 401 ? null : Promise.reject(err))),
+    queryFn: () => authApi.me().then((u) => u ?? null).catch((err) => (err.status === 401 ? null : Promise.reject(err))),
     staleTime: 5 * 60_000,
   });
 
   const setUser = useCallback((next) => queryClient.setQueryData(keys.me, next), [queryClient]);
 
+  // Drop the previous identity's cached data but keep the session query itself:
+  // clear() would detach the observer above, leaving the UI on the old user.
+  const resetSession = useCallback(
+    (next) => {
+      queryClient.cancelQueries();
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== keys.me[0] });
+      setUser(next);
+    },
+    [queryClient, setUser],
+  );
+
   useEffect(() => onUnauthorized(() => setUser(null)), [setUser]);
 
   const login = useCallback(async (credentials) => {
     const signedIn = await authApi.login(credentials);
-    queryClient.clear();
-    setUser(signedIn);
+    resetSession(signedIn);
     return signedIn;
-  }, [queryClient, setUser]);
+  }, [resetSession]);
 
   const register = useCallback(async (details) => {
     const created = await authApi.register(details);
-    queryClient.clear();
-    setUser(created);
+    resetSession(created);
     return created;
-  }, [queryClient, setUser]);
+  }, [resetSession]);
 
   const logout = useCallback(async () => {
     await authApi.logout();
-    queryClient.clear();
-    setUser(null);
-  }, [queryClient, setUser]);
+    resetSession(null);
+  }, [resetSession]);
 
   const value = useMemo(
     () => ({ user: user ?? null, isLoading, isAdmin: user?.role === 'admin', login, register, logout, setUser }),

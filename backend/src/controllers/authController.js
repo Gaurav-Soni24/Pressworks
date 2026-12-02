@@ -21,7 +21,7 @@ export function logout(_req, res) {
 }
 
 export function me(req, res) {
-  ok(res, { user: authService.serializeUser(req.user) });
+  ok(res, { user: req.user ? authService.serializeUser(req.user) : null });
 }
 
 export async function updateProfile(req, res) {

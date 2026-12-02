@@ -28,6 +28,11 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(sanitizeRequest);
+  // API responses are per-user; never let a browser or proxy reuse one.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', apiLimiter, routes);
 
   app.use(notFound);

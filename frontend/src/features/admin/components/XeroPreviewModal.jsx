@@ -12,10 +12,10 @@ export function XeroPreviewModal({ open, onClose, orderId }) {
 
   return (
     <Modal open={open} onClose={onClose} title="Accounting export" description="Xero-ready invoice shape for this order." size="lg">
-      {isLoading ? (
-        <SkeletonRows rows={4} />
-      ) : error ? (
+      {error ? (
         <ErrorState error={error} />
+      ) : isLoading || !data ? (
+        <SkeletonRows rows={4} />
       ) : (
         <div className="space-y-5">
           <SpecList

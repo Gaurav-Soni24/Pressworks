@@ -35,7 +35,7 @@ async function loadProduct(productId) {
   return product;
 }
 
-export async function listDesigns(user, { page, limit, skip }, { status } = {}) {
+export async function listDesigns(user, { limit, skip }, { status } = {}) {
   const filter = { owner: user._id, ...(status && { status }) };
   const [items, total] = await Promise.all([
     Design.find(filter)

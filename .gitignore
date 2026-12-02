@@ -25,3 +25,4 @@ msg.txt
 # assignment brief (issued for selection only)
 *.pdf
 !frontend/public/**/*.pdf
+backend/storage-test/

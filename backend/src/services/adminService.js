@@ -6,7 +6,7 @@ import { escapeRegex } from '../utils/pagination.js';
 
 /* ---------------- Users ---------------- */
 
-export async function listUsers({ page, limit, skip }, { search, role, status }) {
+export async function listUsers({ limit, skip }, { search, role, status }) {
   const filter = {};
   if (role) filter.role = role;
   if (status) filter.isActive = status === 'active';
@@ -44,7 +44,7 @@ export async function updateUser(id, admin, { role, isActive }) {
  * filters for stage, customer, product family and date range, and an archive
  * view for completed work.
  */
-export async function listJobs({ page, limit, skip }, query) {
+export async function listJobs({ limit, skip }, query) {
   const match = {};
   if (query.view === 'archive') match.stage = 'completed';
   else if (query.view === 'active') match.stage = { $nin: ['completed', 'quote'] };

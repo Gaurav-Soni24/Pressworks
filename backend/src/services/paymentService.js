@@ -75,7 +75,7 @@ export async function markPaid(orderId, { provider, reference }) {
         'payment.paidAt': new Date(),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!order) return Order.findById(orderId); // already processed
 

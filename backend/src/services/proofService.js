@@ -50,7 +50,7 @@ export async function issueProof(order, { source, design, uploadId, by, note }) 
   const { currentProofVersion: version } = await Order.findByIdAndUpdate(
     order._id,
     { $inc: { currentProofVersion: 1 } },
-    { new: true, projection: { currentProofVersion: 1 } },
+    { returnDocument: 'after', projection: { currentProofVersion: 1 } },
   );
   await Proof.updateMany({ order: order._id, status: 'pending' }, { status: 'superseded' });
 
@@ -107,7 +107,7 @@ export async function approveProof(proofId, user, { ip, system = false } = {}) {
   const updated = await Proof.findOneAndUpdate(
     { _id: proof._id, status: 'pending' },
     { status: 'approved', approvedBy: user._id, approvedAt: new Date(), approvedFromIp: ip },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw ApiError.conflict('This proof was already decided');
 

@@ -29,7 +29,6 @@ function normalise(err) {
   return null;
 }
 
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, _next) {
   const apiError = normalise(err);
   if (!apiError) {

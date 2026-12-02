@@ -94,7 +94,7 @@ export async function createDivision(req, res) {
   created(res, await Division.create(req.body), 'Division created');
 }
 export async function updateDivision(req, res) {
-  const division = await Division.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const division = await Division.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!division) throw ApiError.notFound('Division not found');
   ok(res, division, 'Division updated');
 }
@@ -112,13 +112,13 @@ export async function createProduct(req, res) {
   created(res, await Product.create(req.body), 'Product created');
 }
 export async function updateProduct(req, res) {
-  const updated = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const updated = await Product.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!updated) throw ApiError.notFound('Product not found');
   ok(res, updated, 'Product updated');
 }
 /** Products are archived, not deleted — orders keep referencing them. */
 export async function archiveProduct(req, res) {
-  const updated = await Product.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
+  const updated = await Product.findByIdAndUpdate(req.params.id, { isActive: false }, { returnDocument: 'after' });
   if (!updated) throw ApiError.notFound('Product not found');
   ok(res, updated, 'Product archived');
 }
@@ -132,7 +132,7 @@ export async function createTemplate(req, res) {
   created(res, template, 'Template created');
 }
 export async function updateTemplate(req, res) {
-  const template = await Template.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const template = await Template.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!template) throw ApiError.notFound('Template not found');
   await clearOtherDefaults(template);
   ok(res, template, 'Template updated');
@@ -150,7 +150,7 @@ export async function createGalleryItem(req, res) {
   created(res, await GalleryItem.create(req.body), 'Added to gallery');
 }
 export async function updateGalleryItem(req, res) {
-  const item = await GalleryItem.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const item = await GalleryItem.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!item) throw ApiError.notFound('Gallery item not found');
   ok(res, item, 'Gallery item updated');
 }

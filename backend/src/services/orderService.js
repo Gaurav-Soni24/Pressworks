@@ -209,7 +209,7 @@ export async function orderFromDesign(designId, user, { quantity } = {}) {
   );
 }
 
-export async function listCustomerOrders(user, { page, limit, skip }, { stage } = {}) {
+export async function listCustomerOrders(user, { limit, skip }, { stage } = {}) {
   const filter = { customer: user._id, ...(stage && { stage }) };
   const [items, total] = await Promise.all([
     Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).select('-productionFiles.files.key -productionFiles.directory'),

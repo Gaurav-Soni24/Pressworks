@@ -18,12 +18,14 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
-  // File storage: Supabase Storage in deployed environments, local disk for tests/offline dev.
-  STORAGE_DRIVER: z.enum(['supabase', 'local']).default('supabase'),
+  // File storage: Cloudinary (private assets) when deployed, local disk for tests/offline dev.
+  STORAGE_DRIVER: z.enum(['cloudinary', 'local']).default('local'),
   STORAGE_DIR: z.string().default(path.join(backendRoot, 'storage')),
-  SUPABASE_URL: z.string().url().optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
-  SUPABASE_STORAGE_BUCKET: z.string().default('pressworks-files'),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  // Every file lives under this folder, so one Cloudinary account can host several apps.
+  CLOUDINARY_FOLDER: z.string().regex(/^[a-z0-9_-]+$/i, 'letters, digits, - and _ only').default('pressworks'),
 
   CURRENCY: z.string().length(3).default('GBP'),
   VAT_RATE: z.coerce.number().min(0).max(1).default(0.2),
@@ -52,9 +54,13 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-if (parsed.data.STORAGE_DRIVER === 'supabase' && (!parsed.data.SUPABASE_URL || !parsed.data.SUPABASE_SERVICE_ROLE_KEY)) {
-  console.error('STORAGE_DRIVER=supabase requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or set STORAGE_DRIVER=local)');
+const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = parsed.data;
+if (parsed.data.STORAGE_DRIVER === 'cloudinary' && !(CLOUDINARY_CLOUD_NAME && CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET)) {
+  console.error('STORAGE_DRIVER=cloudinary requires CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET (or set STORAGE_DRIVER=local)');
   process.exit(1);
+}
+if (parsed.data.NODE_ENV === 'production' && parsed.data.STORAGE_DRIVER === 'local') {
+  console.warn('Warning: STORAGE_DRIVER=local in production - files are lost whenever the server restarts. Use cloudinary.');
 }
 if (parsed.data.PAYMENT_PROVIDER === 'stripe' && !parsed.data.STRIPE_SECRET_KEY) {
   console.error('PAYMENT_PROVIDER=stripe requires STRIPE_SECRET_KEY');

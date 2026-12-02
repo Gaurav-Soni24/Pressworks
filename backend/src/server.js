@@ -11,7 +11,7 @@ async function start() {
   // project is ready the first time the API starts.
   await migrate({ log: (m) => logger.info(m) });
   logger.info(`Database connected (${dbKind()})`);
-  if (await storage.ensureBucket()) logger.info(`Created storage bucket ${env.SUPABASE_STORAGE_BUCKET}`);
+  await storage.verify();
   logger.info(`File storage: ${env.STORAGE_DRIVER}`);
 
   const server = createApp().listen(env.PORT, () => {

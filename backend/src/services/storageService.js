@@ -9,24 +9,13 @@ import { logger } from '../utils/logger.js';
 /**
  * File storage behind one interface — put / read / stream / size / exists / remove.
  *
- *   supabase  Supabase Storage (private bucket). The API holds the service-role
- *             key and streams files to authorised users itself, so the bucket is
- *             never public and every download goes through our access checks.
- *   local     A folder on disk, for the test suite and offline development.
+ *   cloudinary  Cloudinary private (authenticated) assets. The API holds the
+ *               secret and streams files to authorised users itself, so nothing
+ *               is ever publicly reachable and every download passes our access checks.
+ *   local       A folder on disk, for the test suite and offline development.
  *
  * Keys are POSIX-style paths such as `orders/PW-000001/PW-000001_race-numbers_2026-12-02_Output/…pdf`.
  */
-
-const CONTENT_TYPES = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  webp: 'image/webp',
-  svg: 'image/svg+xml',
-  pdf: 'application/pdf',
-  ai: 'application/postscript',
-  csv: 'text/csv',
-  zip: 'application/zip',
-};
 
 function assertKey(key) {
   // Block traversal and absolute paths: a key can never escape its root.
@@ -68,99 +57,114 @@ function localDriver() {
   };
 }
 
-/* ---------------- Supabase Storage ---------------- */
+/* ---------------- Cloudinary ---------------- */
 
-function supabaseDriver() {
-  let clientPromise;
-  const client = () => {
-    clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
-      createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } }),
-    );
-    return clientPromise;
+/**
+ * Every file is a private `raw` asset with `type: authenticated`:
+ *  - raw keeps the bytes exactly as written (print PDFs and PNGs are never re-encoded);
+ *  - authenticated assets have no public URL. The API downloads them through a
+ *    short-lived signed URL and streams them to the user after its own access checks.
+ * Keys map 1:1 to public IDs under CLOUDINARY_FOLDER, e.g. `pressworks/orders/PW-000001/…pdf`.
+ */
+function cloudinaryDriver() {
+  const ASSET = { resource_type: 'raw', type: 'authenticated' };
+  const SIGNED_URL_TTL_S = 300;
+  let sdkPromise;
+  const sdk = () => {
+    sdkPromise ??= import('cloudinary').then(({ v2 }) => {
+      v2.config({ cloud_name: env.CLOUDINARY_CLOUD_NAME, api_key: env.CLOUDINARY_API_KEY, api_secret: env.CLOUDINARY_API_SECRET, secure: true });
+      return v2;
+    });
+    return sdkPromise;
   };
-  const bucket = async () => (await client()).storage.from(env.SUPABASE_STORAGE_BUCKET);
+  const publicId = (key) => `${env.CLOUDINARY_FOLDER}/${assertKey(key)}`;
+  const isNotFound = (error) => error?.http_code === 404 || error?.error?.http_code === 404;
   const fail = (action, key, error) => {
-    logger.error(`Supabase Storage ${action} failed for ${key}`, error);
-    throw error?.statusCode === '404' || /not.?found/i.test(error?.message ?? '') ? ApiError.notFound('File not found') : new Error(`Storage ${action} failed`);
+    logger.error(`Cloudinary ${action} failed for ${key}`, error?.error?.message ?? error?.message ?? error);
+    return new Error(`Storage ${action} failed`);
   };
 
-  /** Every object key under a prefix (Storage lists one folder level at a time). */
-  async function listAll(prefix) {
-    const files = [];
-    const walk = async (dir) => {
-      for (let offset = 0; ; offset += 100) {
-        const { data, error } = await (await bucket()).list(dir, { limit: 100, offset });
-        if (error) fail('list', dir, error);
-        for (const entry of data) {
-          const full = `${dir}/${entry.name}`;
-          // Folders have no id/metadata; files do.
-          if (entry.id) files.push(full);
-          else await walk(full);
-        }
-        if (data.length < 100) break;
-      }
-    };
-    await walk(prefix);
-    return files;
+  /** Deletes everything under a public-ID prefix (the Admin API removes up to 1000 per call). */
+  async function deletePrefix(prefix) {
+    const cloudinary = await sdk();
+    for (;;) {
+      const result = await cloudinary.api.delete_resources_by_prefix(prefix, ASSET);
+      if (!result.partial) break;
+    }
+  }
+
+  async function download(key) {
+    const cloudinary = await sdk();
+    const url = cloudinary.utils.private_download_url(publicId(key), '', {
+      ...ASSET,
+      expires_at: Math.floor(Date.now() / 1000) + SIGNED_URL_TTL_S,
+    });
+    const res = await fetch(url);
+    if (res.status === 404) throw ApiError.notFound('File not found');
+    if (!res.ok) throw fail('download', key, `HTTP ${res.status}`);
+    return res;
   }
 
   const driver = {
     async put(key, data) {
-      const ext = key.split('.').pop()?.toLowerCase();
-      const { error } = await (await bucket()).upload(assertKey(key), data, {
-        upsert: true,
-        contentType: CONTENT_TYPES[ext] ?? 'application/octet-stream',
+      const cloudinary = await sdk();
+      const options = { ...ASSET, public_id: publicId(key), overwrite: true, invalidate: true, use_filename: false, unique_filename: false };
+      await new Promise((resolve, reject) => {
+        cloudinary.uploader
+          .upload_stream(options, (error, result) => (error ? reject(fail('upload', key, error)) : resolve(result)))
+          .end(data);
       });
-      if (error) fail('upload', key, error);
       return key;
     },
     async read(key) {
-      const { data, error } = await (await bucket()).download(assertKey(key));
-      if (error) fail('download', key, error);
-      return Buffer.from(await data.arrayBuffer());
+      return Buffer.from(await (await download(key)).arrayBuffer());
     },
     async stream(key) {
-      return Readable.from(await driver.read(key));
+      return Readable.fromWeb((await download(key)).body);
     },
     async size(key) {
       return (await driver.read(key)).length;
     },
     async exists(key) {
-      const { data, error } = await (await bucket()).exists(assertKey(key));
-      return !error && Boolean(data);
-    },
-    async remove(prefix) {
-      assertKey(prefix);
-      const keys = (await driver.exists(prefix)) ? [prefix] : await listAll(prefix);
-      for (let i = 0; i < keys.length; i += 100) {
-        const { error } = await (await bucket()).remove(keys.slice(i, i + 100));
-        if (error) fail('remove', prefix, error);
+      try {
+        await (await sdk()).api.resource(publicId(key), ASSET);
+        return true;
+      } catch (error) {
+        if (isNotFound(error)) return false;
+        throw fail('lookup', key, error);
       }
     },
-    /** Empties the bucket — seed only. */
-    async clear() {
-      const { data, error } = await (await bucket()).list('', { limit: 1000 });
-      if (error) fail('list', '/', error);
-      for (const entry of data) await driver.remove(entry.name);
+    /** Deletes one file, or everything under a folder-like prefix. */
+    async remove(prefix) {
+      try {
+        await (await sdk()).uploader.destroy(publicId(prefix), { ...ASSET, invalidate: true });
+        await deletePrefix(`${publicId(prefix)}/`);
+      } catch (error) {
+        throw fail('remove', prefix, error);
+      }
     },
-    /** Creates the private bucket if it doesn't exist yet. */
-    async ensureBucket() {
-      const supabase = await client();
-      const { data } = await supabase.storage.getBucket(env.SUPABASE_STORAGE_BUCKET);
-      if (data) return false;
-      const { error } = await supabase.storage.createBucket(env.SUPABASE_STORAGE_BUCKET, {
-        public: false,
-        fileSizeLimit: `${Math.max(env.MAX_UPLOAD_MB, 50)}MB`,
-      });
-      if (error && !/already exists/i.test(error.message)) throw error;
-      return true;
+    /** Deletes every file under CLOUDINARY_FOLDER (seed only). */
+    async clear() {
+      try {
+        await deletePrefix(`${env.CLOUDINARY_FOLDER}/`);
+      } catch (error) {
+        throw fail('clear', env.CLOUDINARY_FOLDER, error);
+      }
+    },
+    /** Fails fast at boot when the credentials are wrong. */
+    async verify() {
+      try {
+        await (await sdk()).api.ping();
+      } catch (error) {
+        throw new Error(`Cloudinary rejected the credentials: ${error?.error?.message ?? error?.message ?? 'unknown error'}`, { cause: error });
+      }
     },
   };
   return driver;
 }
 
-export const storage = env.STORAGE_DRIVER === 'supabase' ? supabaseDriver() : localDriver();
-storage.ensureBucket ??= async () => false;
+export const storage = env.STORAGE_DRIVER === 'cloudinary' ? cloudinaryDriver() : localDriver();
+storage.verify ??= async () => {};
 
 /** Pipes a stored file into an HTTP response, ending it cleanly on failure. */
 export async function sendFile(res, key) {

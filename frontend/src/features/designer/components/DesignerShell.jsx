@@ -18,13 +18,14 @@ const isTyping = (target) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tag
 /** Icon + short visible caption; the tooltip carries the full action name. */
 function ToolButton({ icon: Icon, label, caption, onClick, disabled, busy }) {
   return (
-    <Tooltip content={label} side="top">
+    // On the phone bottom bar the eight tools share the width evenly instead of overflowing at 320px.
+    <Tooltip content={label} side="top" className="max-md:min-w-0 max-md:flex-1">
       <button
         type="button"
         onClick={onClick}
         disabled={disabled || busy}
         aria-label={label}
-        className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-md text-ink-2 transition-colors hover:bg-sunken hover:text-ink active:bg-line disabled:opacity-40"
+        className="flex h-12 w-12 flex-col max-md:w-full items-center justify-center gap-0.5 rounded-md text-ink-2 transition-colors hover:bg-sunken hover:text-ink active:bg-line disabled:opacity-40"
       >
         {busy ? <Spinner className="h-4 w-4" /> : <Icon className="h-[18px] w-[18px]" aria-hidden />}
         {caption && <span className="text-[10px] leading-none font-medium">{caption}</span>}
@@ -38,7 +39,7 @@ function ToolButton({ icon: Icon, label, caption, onClick, disabled, busy }) {
  * and by administrators (template authoring). Pages supply the document and
  * the primary actions through `renderActions`.
  */
-export function DesignerShell({ product, initialDesign, title, subtitle, backTo, templates = [], canUpload, onRequireAuth, uploadKind = 'image', specs, renderActions, onStateChange, previewRow }) {
+export function DesignerShell({ product, initialDesign, title, subtitle, backTo, templates = [], canUpload, onRequireAuth, uploadKind = 'image', specs, renderActions, renderMobileActions, onStateChange, previewRow }) {
   const state = useDesignerState(initialDesign);
   const { design, selected, selectedId, actions } = state;
   const toast = useToast();
@@ -153,6 +154,8 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
     </>
   );
 
+  const actionArgs = { design, dirty: state.dirty, markSaved: actions.markSaved, variables };
+
   return (
     <div className="flex h-dvh flex-col bg-paper">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-3 sm:px-4">
@@ -192,7 +195,7 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
           />
         </div>
         <div className="flex items-center gap-2">
-          {renderActions({ design, dirty: state.dirty, markSaved: actions.markSaved, variables })}
+          <div className={cn('items-center gap-2', renderMobileActions ? 'hidden sm:flex' : 'flex')}>{renderActions(actionArgs)}</div>
           <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSheetOpen(true)} aria-label="Open properties panel">
             <PanelRight className="h-4 w-4" />
           </Button>
@@ -234,7 +237,7 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
               <Button variant="ghost" size="icon-sm" onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} disabled={zoom === ZOOMS[0]} aria-label="Zoom out">
                 <Minus className="h-3.5 w-3.5" />
               </Button>
-              <button type="button" onClick={() => setZoom(1)} className="num w-12 text-center font-mono text-2xs text-ink-2" aria-label="Fit to screen">
+              <button type="button" onClick={() => setZoom(1)} className="num h-11 w-14 text-center font-mono text-2xs text-ink-2 dense:h-8 dense:w-12" aria-label="Fit to screen">
                 {Math.round(zoom * 100)}%
               </button>
               <Button variant="ghost" size="icon-sm" onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="Zoom in">
@@ -249,10 +252,14 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
         </aside>
       </div>
 
+      {/* Phones: when a page has more actions than the header can hold, they sit in a bar above the tools. */}
+      {renderMobileActions && <div className="flex shrink-0 items-center gap-2 border-t border-line bg-paper px-3 py-2 sm:hidden">{renderMobileActions(actionArgs)}</div>}
+
       {/* Mobile toolbar */}
-      <nav aria-label="Tools" className="flex shrink-0 items-center justify-around border-t border-line bg-surface px-2 py-1 md:hidden">
+      <nav aria-label="Tools" className="flex shrink-0 items-center border-t border-line bg-surface px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden">
         {tools}
         <ToolButton icon={Undo2} label="Undo" caption="Undo" onClick={actions.undo} disabled={!state.canUndo} />
+        <ToolButton icon={Redo2} label="Redo" caption="Redo" onClick={actions.redo} disabled={!state.canRedo} />
         <ToolButton icon={Eye} label={proofMode ? 'Back to editing' : 'Proof preview'} caption={proofMode ? 'Edit' : 'Proof'} onClick={() => setProofMode((p) => !p)} />
       </nav>
 

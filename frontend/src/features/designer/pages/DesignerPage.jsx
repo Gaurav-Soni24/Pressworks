@@ -162,7 +162,7 @@ function Workspace({ data, saved, params, setParams }) {
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, 80))}
             aria-label="Design name"
-            className="w-full max-w-64 rounded-sm bg-transparent px-1 -mx-1 font-semibold outline-none hover:bg-sunken focus:bg-white focus:ring-2 focus:ring-ink/10"
+            className="-mx-1 min-h-10 w-full max-w-64 rounded-sm bg-transparent px-1 text-base font-semibold outline-none dense:min-h-0 dense:text-[15px] hover:bg-sunken focus:bg-white focus:ring-2 focus:ring-ink/10"
           />
         }
         subtitle={`${product.name} · ${configuration.widthMm}×${configuration.heightMm} mm · ${material?.label}`}
@@ -177,14 +177,28 @@ function Workspace({ data, saved, params, setParams }) {
         ]}
         renderActions={({ design, dirty, markSaved, variables }) => (
           <>
-            <span className="num hidden text-right sm:block">
+            <span className="num text-right">
               <span className="block font-display text-sm font-semibold">{variables.length ? 'Priced by CSV' : money(price.total, price.currency)}</span>
               <span className="block text-2xs text-muted">{variables.length ? 'one piece per row' : 'incl. VAT'}</span>
             </span>
-            <Button variant="secondary" size="sm" icon={Save} onClick={() => save(design, markSaved)} loading={busy === 'save'} className="hidden sm:inline-flex">
+            <Button variant="secondary" size="sm" icon={Save} onClick={() => save(design, markSaved)} loading={busy === 'save'}>
               {dirty || !designId ? 'Save' : 'Saved'}
             </Button>
             <Button variant="primary" size="sm" iconRight={ArrowRight} onClick={() => proceed(design, variables)} loading={busy === 'order'}>
+              Continue
+            </Button>
+          </>
+        )}
+        renderMobileActions={({ design, dirty, markSaved, variables }) => (
+          <>
+            <span className="num mr-auto min-w-0">
+              <span className="block font-display text-base font-semibold">{variables.length ? 'Priced by CSV' : money(price.total, price.currency)}</span>
+              <span className="block truncate text-2xs text-muted">{variables.length ? 'one piece per row' : `${configuration.quantity} pcs · incl. VAT`}</span>
+            </span>
+            <Button variant="secondary" size="icon" onClick={() => save(design, markSaved)} loading={busy === 'save'} aria-label={dirty || !designId ? 'Save design' : 'Design saved'}>
+              <Save className="h-4 w-4" />
+            </Button>
+            <Button variant="primary" iconRight={ArrowRight} onClick={() => proceed(design, variables)} loading={busy === 'order'}>
               Continue
             </Button>
           </>

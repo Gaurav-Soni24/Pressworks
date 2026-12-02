@@ -15,7 +15,8 @@ import { PropertiesPanel } from './PropertiesPanel';
 const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3];
 const isTyping = (target) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
 
-function ToolButton({ icon: Icon, label, onClick, disabled, busy }) {
+/** Icon + short visible caption; the tooltip carries the full action name. */
+function ToolButton({ icon: Icon, label, caption, onClick, disabled, busy }) {
   return (
     <Tooltip content={label} side="top">
       <button
@@ -23,9 +24,10 @@ function ToolButton({ icon: Icon, label, onClick, disabled, busy }) {
         onClick={onClick}
         disabled={disabled || busy}
         aria-label={label}
-        className="grid h-10 w-10 place-items-center rounded-md text-ink-2 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-40"
+        className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-md text-ink-2 transition-colors hover:bg-sunken hover:text-ink active:bg-line disabled:opacity-40"
       >
-        {busy ? <Spinner className="h-4 w-4" /> : <Icon className="h-[18px] w-[18px]" />}
+        {busy ? <Spinner className="h-4 w-4" /> : <Icon className="h-[18px] w-[18px]" aria-hidden />}
+        {caption && <span className="text-[10px] leading-none font-medium">{caption}</span>}
       </button>
     </Tooltip>
   );
@@ -143,11 +145,11 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
 
   const tools = (
     <>
-      <ToolButton icon={Type} label="Add text" onClick={() => add('text')} />
-      <ToolButton icon={ImagePlus} label={canUpload ? 'Upload logo or image' : 'Sign in to upload images'} onClick={() => (canUpload ? fileRef.current?.click() : onRequireAuth?.())} busy={uploading} />
-      <ToolButton icon={Square} label="Add rectangle" onClick={() => add('shape', { shape: 'rect' })} />
-      <ToolButton icon={Circle} label="Add ellipse" onClick={() => add('shape', { shape: 'ellipse' })} />
-      {templates.length > 0 && <ToolButton icon={LayoutTemplate} label="Templates" onClick={() => setTemplateOpen(true)} />}
+      <ToolButton icon={Type} label="Add text" caption="Text" onClick={() => add('text')} />
+      <ToolButton icon={ImagePlus} label={canUpload ? 'Upload logo or image' : 'Sign in to upload images'} caption="Image" onClick={() => (canUpload ? fileRef.current?.click() : onRequireAuth?.())} busy={uploading} />
+      <ToolButton icon={Square} label="Add rectangle" caption="Box" onClick={() => add('shape', { shape: 'rect' })} />
+      <ToolButton icon={Circle} label="Add ellipse" caption="Ellipse" onClick={() => add('shape', { shape: 'ellipse' })} />
+      {templates.length > 0 && <ToolButton icon={LayoutTemplate} label="Templates" caption="Layouts" onClick={() => setTemplateOpen(true)} />}
     </>
   );
 
@@ -198,7 +200,7 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Tools" className="hidden w-14 shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-3 md:flex">
+        <nav aria-label="Tools" className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-3 md:flex">
           {tools}
         </nav>
 
@@ -250,8 +252,8 @@ export function DesignerShell({ product, initialDesign, title, subtitle, backTo,
       {/* Mobile toolbar */}
       <nav aria-label="Tools" className="flex shrink-0 items-center justify-around border-t border-line bg-surface px-2 py-1 md:hidden">
         {tools}
-        <ToolButton icon={Undo2} label="Undo" onClick={actions.undo} disabled={!state.canUndo} />
-        <ToolButton icon={Eye} label={proofMode ? 'Back to editing' : 'Proof preview'} onClick={() => setProofMode((p) => !p)} />
+        <ToolButton icon={Undo2} label="Undo" caption="Undo" onClick={actions.undo} disabled={!state.canUndo} />
+        <ToolButton icon={Eye} label={proofMode ? 'Back to editing' : 'Proof preview'} caption={proofMode ? 'Edit' : 'Proof'} onClick={() => setProofMode((p) => !p)} />
       </nav>
 
       {sheetOpen && (

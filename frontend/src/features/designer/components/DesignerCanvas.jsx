@@ -23,6 +23,71 @@ function useElementSize(ref) {
   return size;
 }
 
+/** Pick a tick spacing so labels land at least ~44 screen px apart. */
+function rulerSteps(ppm) {
+  const major = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((m) => m * ppm >= 44) ?? 500;
+  const minor = major / (major * ppm >= 80 ? 10 : 5);
+  return { major, minor: minor * ppm >= 4 ? minor : major };
+}
+
+/**
+ * Millimetre rulers drawn inside the SVG along the top and left of the view, with
+ * zero at the trim corner. The selected element's extent is marked in accent.
+ */
+function Rulers({ design, pad, px, ppm, selected }) {
+  const t = px(18);
+  const { major, minor } = rulerSteps(ppm);
+  const x0 = -pad;
+  const y0 = -pad;
+  const ticks = (from, to) => {
+    const out = [];
+    for (let v = Math.ceil(from / minor) * minor; v <= to; v += minor) out.push(Math.round(v * 1000) / 1000);
+    return out;
+  };
+  const isMajor = (v) => Math.abs(v / major - Math.round(v / major)) < 1e-6;
+  const xs = ticks(-pad, design.widthMm + pad);
+  const ys = ticks(-pad, design.heightMm + pad);
+  const font = { fontFamily: 'JetBrains Mono, monospace', fontSize: px(9), fill: '#6b6f76' };
+  return (
+    <g pointerEvents="none" aria-hidden>
+      <rect x={x0} y={y0} width={design.widthMm + pad * 2} height={t} fill="#fbfaf6" fillOpacity="0.94" />
+      <rect x={x0} y={y0} width={t} height={design.heightMm + pad * 2} fill="#fbfaf6" fillOpacity="0.94" />
+      {selected && (
+        <>
+          <rect x={selected.x} y={y0} width={selected.width} height={t} fill="#e4572e" fillOpacity="0.16" />
+          <rect x={x0} y={selected.y} width={t} height={selected.height} fill="#e4572e" fillOpacity="0.16" />
+        </>
+      )}
+      {xs.map((v) => (
+        <g key={`x${v}`}>
+          <line x1={v} x2={v} y1={y0 + t} y2={y0 + t - (isMajor(v) ? t * 0.55 : t * 0.25)} stroke="#9a9da3" strokeWidth={px(1)} />
+          {isMajor(v) && v >= 0 && v <= design.widthMm && (
+            <text x={v + px(3)} y={y0 + px(10)} {...font}>
+              {v}
+            </text>
+          )}
+        </g>
+      ))}
+      {ys.map((v) => (
+        <g key={`y${v}`}>
+          <line y1={v} y2={v} x1={x0 + t} x2={x0 + t - (isMajor(v) ? t * 0.55 : t * 0.25)} stroke="#9a9da3" strokeWidth={px(1)} />
+          {isMajor(v) && v >= 0 && v <= design.heightMm && (
+            <text x={x0 + px(3)} y={v - px(3)} {...font} transform={`rotate(-90 ${x0 + px(3)} ${v - px(3)})`} textAnchor="end">
+              {v}
+            </text>
+          )}
+        </g>
+      ))}
+      <line x1={x0} x2={design.widthMm + pad} y1={y0 + t} y2={y0 + t} stroke="#cfc8b8" strokeWidth={px(1)} />
+      <line y1={y0} y2={design.heightMm + pad} x1={x0 + t} x2={x0 + t} stroke="#cfc8b8" strokeWidth={px(1)} />
+      <rect x={x0} y={y0} width={t} height={t} fill="#ece8de" />
+      <text x={x0 + t / 2} y={y0 + t / 2 + px(3)} textAnchor="middle" {...font} fontSize={px(8)}>
+        mm
+      </text>
+    </g>
+  );
+}
+
 const rotateAttr = (el) => (el.rotation ? `rotate(${el.rotation} ${el.x + el.width / 2} ${el.y + el.height / 2})` : undefined);
 
 /**
@@ -162,6 +227,8 @@ export function DesignerCanvas({ design, print, selectedId, actions, proofMode, 
                   ))}
               </g>
             )}
+
+            {!proofMode && <Rulers design={design} pad={pad} px={px} ppm={ppm} selected={selected} />}
 
             {!proofMode && selected && (
               <g transform={rotateAttr(selected)}>

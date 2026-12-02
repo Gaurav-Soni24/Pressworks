@@ -121,6 +121,7 @@ async function main() {
   console.log('Resetting database and storage…');
   await resetSchema();
   await migrate();
+  await storage.verify();
   await storage.clear();
 
   // Accounts

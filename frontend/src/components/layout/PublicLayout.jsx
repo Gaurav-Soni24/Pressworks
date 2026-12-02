@@ -194,7 +194,7 @@ export function SiteFooter() {
 
       {/* The sign-off: the wordmark set as large as the sheet allows. */}
       <div className="container-page relative" aria-hidden>
-        <p className="font-display text-[clamp(3.5rem,17vw,16.5rem)] leading-[0.8] font-semibold tracking-[-0.055em] whitespace-nowrap text-on-ink select-none">
+        <p className="font-display text-[clamp(3.25rem,15.5vw,15rem)] leading-[0.8] font-semibold tracking-[-0.055em] whitespace-nowrap text-on-ink select-none">
           Pressworks<span className="text-accent">.</span>
         </p>
       </div>

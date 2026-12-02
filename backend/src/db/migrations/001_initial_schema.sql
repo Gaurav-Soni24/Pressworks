@@ -106,7 +106,7 @@ create index templates_product_idx on templates (product_id);
 create unique index templates_one_default_per_product on templates (product_id) where is_default;
 
 -- ---------------------------------------------------------------------
--- Files (metadata; the bytes live in Supabase Storage)
+-- Files (metadata; the bytes live in cloud storage — Cloudinary)
 -- ---------------------------------------------------------------------
 create table assets (
   id            uuid primary key default gen_random_uuid(),

@@ -1,6 +1,13 @@
 @import 'tailwindcss';
 
 /*
+ * Mobile-first density. Every control is sized for a thumb by default (>= 44px, 16px input
+ * text so iOS never zooms on focus). `dense:` tightens it only when the screen is at least
+ * 640px wide AND the primary pointer is precise (mouse/trackpad) — touch tablets stay roomy.
+ */
+@custom-variant dense (@media (min-width: 40rem) and (pointer: fine));
+
+/*
  * Pressworks design tokens — "boutique industrial".
  * A warm paper base, near-black ink, and one confident vermilion accent that
  * drives every call to action. Geometric headings (Space Grotesk), a dense,
@@ -116,6 +123,12 @@
   }
   input[type='number']::-webkit-inner-spin-button {
     @apply opacity-40;
+  }
+  /* A page with a fixed mobile action bar keeps the footer's last line clear of it. */
+  @media (width < 64rem) {
+    body:has([data-mobile-bar]) .site-footer {
+      padding-bottom: 5.5rem;
+    }
   }
   /* Scroll reveals (see components/shared/Editorial.jsx). Content is visible without JS. */
   [data-reveal='out'] {

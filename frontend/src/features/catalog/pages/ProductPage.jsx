@@ -71,19 +71,19 @@ function ProductConfigurator({ product, templates }) {
   const material = product.materials.find((m) => m.key === config.materialKey);
 
   return (
-    <div className="pb-28 lg:pb-0">
+    <div>
       <div className="container-page pt-6 sm:pt-8">
         {/* meta rule doubles as the breadcrumb */}
         <nav aria-label="Breadcrumb" className="border-b border-ink pb-3">
           <ol className="flex flex-wrap items-center gap-1.5 font-mono text-2xs tracking-[0.14em] text-muted uppercase">
             <li>
-              <Link to="/shop" className="hover:text-ink">
+              <Link to="/shop" className="inline-block py-1.5 hover:text-ink">
                 Catalogue
               </Link>
             </li>
             <ChevronRight className="h-3 w-3 text-faint" aria-hidden />
             <li>
-              <Link to={`/shop/${product.division.key}`} className="hover:text-ink">
+              <Link to={`/shop/${product.division.key}`} className="inline-block py-1.5 hover:text-ink">
                 {product.division.name}
               </Link>
             </li>
@@ -342,7 +342,7 @@ function SpecSheet({ product }) {
 /** Phones: the total and the primary action stay in reach while the options scroll. */
 function MobilePriceBar({ price, error, designHref, valid }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(22_24_26/0.25)] backdrop-blur-md lg:hidden">
+    <div data-mobile-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(22_24_26/0.25)] backdrop-blur-md lg:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <a href="#configure" className="min-w-0 flex-1" aria-label="Review options and price breakdown">
           {price ? (

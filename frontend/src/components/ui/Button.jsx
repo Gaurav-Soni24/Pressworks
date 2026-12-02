@@ -13,13 +13,13 @@ const VARIANTS = {
 };
 
 const SIZES = {
-  xs: 'h-7 px-2.5 text-xs gap-1.5',
-  // Small buttons grow to 36px on touch-size screens for an easier tap target.
-  sm: 'h-9 sm:h-8 px-3 text-[13px] gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
+  // Mobile-first: every size is a >=40-44px tap target on phones, then tightens from `sm:` up.
+  xs: 'h-10 dense:h-7 px-3 dense:px-2.5 text-[13px] dense:text-xs gap-1.5',
+  sm: 'h-11 dense:h-8 px-4 dense:px-3 text-sm dense:text-[13px] gap-1.5',
+  md: 'h-11 dense:h-10 px-4 text-[15px] dense:text-sm gap-2',
   lg: 'h-12 px-6 text-[15px] gap-2.5',
-  icon: 'h-9 w-9 justify-center',
-  'icon-sm': 'h-9 w-9 sm:h-8 sm:w-8 justify-center',
+  icon: 'h-11 w-11 dense:h-9 dense:w-9 justify-center',
+  'icon-sm': 'h-11 w-11 dense:h-8 dense:w-8 justify-center',
 };
 
 /**

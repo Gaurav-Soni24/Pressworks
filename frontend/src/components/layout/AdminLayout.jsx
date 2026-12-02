@@ -89,7 +89,7 @@ export function AdminLayout() {
 
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink bg-ink px-4 lg:hidden">
         <Logo inverted to="/admin" />
-        <button type="button" onClick={() => setOpen(true)} className="rounded-md p-2 text-paper" aria-label="Open navigation">
+        <button type="button" onClick={() => setOpen(true)} className="-mr-2 grid h-11 w-11 place-items-center rounded-md text-paper" aria-label="Open navigation">
           <Menu className="h-5 w-5" />
         </button>
       </div>
@@ -97,7 +97,7 @@ export function AdminLayout() {
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 animate-fade-in bg-ink/50" onClick={() => setOpen(false)} aria-hidden />
           <aside className="absolute inset-y-0 left-0 w-72 animate-rise bg-ink">
-            <button type="button" onClick={() => setOpen(false)} className="absolute top-4 right-3 rounded-md p-2 text-paper/70" aria-label="Close navigation">
+            <button type="button" onClick={() => setOpen(false)} className="absolute top-2.5 right-2 grid h-11 w-11 place-items-center rounded-md text-paper/70" aria-label="Close navigation">
               <X className="h-5 w-5" />
             </button>
             <SidebarContent />

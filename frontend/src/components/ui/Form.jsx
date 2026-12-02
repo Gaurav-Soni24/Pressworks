@@ -42,7 +42,8 @@ export function Field({ label, hint, error, required, className, children, label
 }
 
 export const Input = forwardRef(function Input({ className, invalid, prefix, suffix, size = 'md', ...props }, ref) {
-  const height = size === 'sm' ? 'h-8 text-[13px]' : 'h-10 text-sm';
+  // Mobile-first: 44px tall and 16px text on phones (no iOS focus-zoom), denser from `sm:`.
+  const height = size === 'sm' ? 'h-11 text-base dense:h-8 dense:text-[13px]' : 'h-11 text-base dense:h-10 dense:text-sm';
   if (prefix || suffix) {
     return (
       <div className={cn('relative flex items-center', className)}>
@@ -60,7 +61,7 @@ export const Input = forwardRef(function Input({ className, invalid, prefix, suf
 });
 
 export const Textarea = forwardRef(function Textarea({ className, invalid, rows = 4, ...props }, ref) {
-  return <textarea ref={ref} rows={rows} className={cn(control, stateClass(invalid || props['aria-invalid']), 'px-3 py-2.5 text-sm leading-relaxed', className)} {...props} />;
+  return <textarea ref={ref} rows={rows} className={cn(control, stateClass(invalid || props['aria-invalid']), 'px-3 py-2.5 text-base leading-relaxed dense:text-sm', className)} {...props} />;
 });
 
 export const Select = forwardRef(function Select({ className, invalid, children, size = 'md', ...props }, ref) {
@@ -68,7 +69,7 @@ export const Select = forwardRef(function Select({ className, invalid, children,
     <div className={cn('relative', className)}>
       <select
         ref={ref}
-        className={cn(control, stateClass(invalid || props['aria-invalid']), size === 'sm' ? 'h-8 text-[13px]' : 'h-10 text-sm', 'appearance-none pr-9 pl-3')}
+        className={cn(control, stateClass(invalid || props['aria-invalid']), size === 'sm' ? 'h-11 text-base dense:h-8 dense:text-[13px]' : 'h-11 text-base dense:h-10 dense:text-sm', 'appearance-none pr-9 pl-3')}
         {...props}
       >
         {children}
@@ -80,8 +81,8 @@ export const Select = forwardRef(function Select({ className, invalid, children,
 
 export function Checkbox({ label, description, className, ...props }) {
   return (
-    <label className={cn('flex cursor-pointer items-start gap-3', className)}>
-      <input type="checkbox" className="peer mt-0.5 h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-line-strong bg-white checked:border-ink checked:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><path d=%22M3.5 8.5l3 3 6-7%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22/></svg>')] bg-center bg-no-repeat" {...props} />
+    <label className={cn('flex min-h-11 cursor-pointer items-start gap-3 py-1 dense:min-h-0 dense:py-0', className)}>
+      <input type="checkbox" className="peer mt-0.5 h-5 w-5 shrink-0 dense:h-4 dense:w-4 cursor-pointer appearance-none rounded-sm border border-line-strong bg-white checked:border-ink checked:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><path d=%22M3.5 8.5l3 3 6-7%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22/></svg>')] bg-center bg-no-repeat" {...props} />
       <span className="text-sm">
         <span className="font-medium text-ink">{label}</span>
         {description && <span className="block text-xs text-muted">{description}</span>}
@@ -127,7 +128,7 @@ export function SegmentedControl({ value, onChange, options, size = 'md', classN
             onClick={() => onChange(opt.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1.5 rounded-[5px] font-medium transition-colors duration-150 disabled:opacity-40',
-              size === 'sm' ? 'h-7 px-2 text-xs' : 'h-8 px-3 text-[13px]',
+              size === 'sm' ? 'h-10 px-3 text-[13px] dense:h-7 dense:px-2 dense:text-xs' : 'h-10 px-3.5 text-sm dense:h-8 dense:px-3 dense:text-[13px]',
               active ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-sunken',
             )}
           >

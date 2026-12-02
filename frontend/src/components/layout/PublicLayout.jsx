@@ -23,7 +23,7 @@ function AccountMenu() {
           type="button"
           onClick={toggle}
           {...aria}
-          className="flex items-center gap-2 rounded-md py-1 pr-2 pl-1 text-sm font-medium text-ink hover:bg-sunken"
+          className="flex min-h-11 items-center gap-2 rounded-md py-1 pr-2 pl-1 text-sm font-medium text-ink hover:bg-sunken dense:min-h-0"
         >
           <span className="grid h-7 w-7 place-items-center rounded-md bg-ink font-display text-xs text-paper">{user.name.slice(0, 1).toUpperCase()}</span>
           <span className="hidden max-w-32 truncate sm:inline">{user.name.split(' ')[0]}</span>
@@ -157,7 +157,7 @@ const FOOTER_LINKS = [
 
 export function SiteFooter() {
   return (
-    <footer className="surface-ink relative mt-24 overflow-hidden">
+    <footer className="site-footer surface-ink relative mt-24 overflow-hidden">
       <div className="container-page grid gap-12 pt-16 pb-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <Logo inverted />
@@ -171,10 +171,10 @@ export function SiteFooter() {
         {FOOTER_LINKS.map((col) => (
           <div key={col.title} className="lg:col-span-2">
             <p className="font-mono text-2xs tracking-[0.14em] text-on-ink-muted uppercase">{col.title}</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-3 text-[15px] dense:mt-4 dense:space-y-2.5 dense:text-sm">
               {col.links.map(([label, to]) => (
                 <li key={to}>
-                  <Link to={to} className="link-underline text-on-ink/85 hover:text-on-ink">
+                  <Link to={to} className="link-underline inline-block py-2.5 text-on-ink/85 hover:text-on-ink dense:py-0">
                     {label}
                   </Link>
                 </li>

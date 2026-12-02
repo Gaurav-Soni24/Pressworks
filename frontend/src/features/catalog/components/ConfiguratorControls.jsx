@@ -48,7 +48,7 @@ function Chip({ active, onClick, children }) {
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'num rounded-md border px-2.5 py-1.5 text-[13px] font-medium transition-colors',
+        'num min-h-11 rounded-md border px-3 py-2 text-sm font-medium transition-colors dense:min-h-0 dense:px-2.5 dense:py-1.5 dense:text-[13px]',
         active ? 'border-ink bg-ink text-paper' : 'border-line-strong bg-white text-ink-2 hover:border-ink/40 hover:text-ink',
       )}
     >
@@ -79,7 +79,7 @@ export function ConfiguratorControls({ product, config, onChange, errors = [], c
           </span>
         </div>
         {sizing.presets?.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-2 sm:gap-1.5">
             {sizing.presets.map((p) => (
               <Chip key={p.label} active={p.widthMm === config.widthMm && p.heightMm === config.heightMm} onClick={() => set({ widthMm: p.widthMm, heightMm: p.heightMm })}>
                 {p.label}
@@ -95,7 +95,7 @@ export function ConfiguratorControls({ product, config, onChange, errors = [], c
             disabled={!canSwap}
             title="Swap orientation"
             aria-label="Swap width and height"
-            className="mb-0.5 grid h-9 w-9 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink disabled:opacity-30"
+            className="grid h-11 w-11 place-items-center rounded-md dense:mb-0.5 dense:h-9 dense:w-9 text-muted hover:bg-sunken hover:text-ink disabled:opacity-30"
           >
             <ArrowLeftRight className="h-4 w-4" />
           </button>
@@ -140,7 +140,7 @@ export function ConfiguratorControls({ product, config, onChange, errors = [], c
         <div className="mt-2.5 grid grid-cols-[8rem_1fr] items-start gap-3">
           <NumberField label={<span className="sr-only">Quantity</span>} value={config.quantity} min={quantity.min} max={quantity.max} onCommit={(q) => set({ quantity: Math.floor(q) })} />
           {pricing.volumeTiers?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
+            <div className="flex flex-wrap gap-2 pt-0.5 sm:gap-1.5">
               {pricing.volumeTiers
                 .filter((t) => t.minQty <= quantity.max)
                 .map((t) => (

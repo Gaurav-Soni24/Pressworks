@@ -62,7 +62,7 @@ function Workspace({ data, saved, params, setParams }) {
   const queryClient = useQueryClient();
   const [designId, setDesignId] = useState(saved?._id ?? null);
   const [name, setName] = useState(saved?.name ?? `${product.name} design`);
-  const [csvOpen, setCsvOpen] = useState(false);
+  const [csvDesign, setCsvDesign] = useState(null);
   const [busy, setBusy] = useState(null);
   const latest = useRef(null);
 
@@ -145,7 +145,7 @@ function Workspace({ data, saved, params, setParams }) {
     const overflow = design.elements.some((el) => el.type === 'text' && layoutText(el, measureText, row).overflow);
     if (overflow) return toast.error('Some text does not fit', 'Fix the red-outlined text boxes before continuing.');
     if (!design.elements.length) return toast.error('Your design is empty', 'Add some text or an image first.');
-    if (variables.length) return setCsvOpen(true);
+    if (variables.length) return setCsvDesign(design);
     return placeOrder(design);
   };
 
@@ -190,15 +190,15 @@ function Workspace({ data, saved, params, setParams }) {
           </>
         )}
       />
-      {csvOpen && (
+      {csvDesign && (
         <VariableDataModal
           open
-          onClose={() => setCsvOpen(false)}
-          variables={extractVariables(latest.current?.design.elements ?? [])}
+          onClose={() => setCsvDesign(null)}
+          variables={extractVariables(csvDesign.elements)}
           product={product}
           configuration={configuration}
           submitting={busy === 'order'}
-          onConfirm={(csv) => placeOrder(latest.current.design, csv)}
+          onConfirm={(csv) => placeOrder(csvDesign, csv)}
         />
       )}
     </>

@@ -20,7 +20,13 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks: { react: ['react', 'react-dom', 'react-router-dom'], query: ['@tanstack/react-query', 'axios'] },
+          // Vite 8 (Rolldown) takes a function: long-lived vendor code gets its own cache-friendly chunks.
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/[\/](react|react-dom|react-router|react-router-dom|scheduler)[\/]/.test(id)) return 'react';
+            if (/[\/](@tanstack|axios)[\/]/.test(id)) return 'query';
+            return undefined;
+          },
         },
       },
     },

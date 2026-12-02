@@ -5,6 +5,7 @@ import { Alert, Badge, Button, ErrorState, Panel, PanelHeader, Skeleton, useToas
 import { money } from '@/lib/format';
 import { keys } from '@/lib/queryClient';
 import { catalogApi, orderApi } from '@/services';
+import { Receipt } from '@/features/catalog/components/Receipt';
 import { ArtworkThumb, OrderSpecs, OrderTotals, VariableDataNote } from '../components/CheckoutSummary';
 
 const NEXT_STEPS = (isReorder) =>
@@ -60,15 +61,19 @@ export default function CheckoutPage() {
   const total = money(order.pricing.total, order.pricing.currency);
 
   return (
-    <div className="container-page py-8 lg:py-12">
-      <Link to="/account/orders" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Your orders
-      </Link>
-      <div className="mt-4 mb-8 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">Checkout</p>
-          <h1 className="mt-2 text-3xl font-semibold">Review and pay</h1>
-        </div>
+    <div className="container-page pt-6 pb-8 sm:pt-8">
+      <div className="flex items-center justify-between gap-4 border-b border-ink pb-3 font-mono text-2xs tracking-[0.14em] text-muted uppercase">
+        <Link to="/account/orders" className="inline-flex items-center gap-1.5 hover:text-ink">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Your orders
+        </Link>
+        <span className="num">
+          <span className="text-ink">Checkout</span> — {order.orderNumber}
+        </span>
+      </div>
+      <div className="mt-10 mb-10 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-display-2 font-semibold">
+          Review and pay<span className="text-accent">.</span>
+        </h1>
         {payment?.provider === 'demo' && <Badge tone="warning">Test payments enabled</Badge>}
       </div>
 
@@ -99,7 +104,7 @@ export default function CheckoutPage() {
             <h2 id="next-steps" className="eyebrow mb-3">
               What happens next
             </h2>
-            <ol className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
+            <ol className="grid gap-px border border-line bg-line sm:grid-cols-3">
               {NEXT_STEPS(isReorder).map(([title, text], i) => (
                 <li key={title} className="bg-surface p-4">
                   <span className="num font-mono text-xs text-accent">0{i + 1}</span>
@@ -112,7 +117,7 @@ export default function CheckoutPage() {
         </div>
 
         <aside className="lg:sticky lg:top-24">
-          <Panel className="p-5">
+          <Receipt title={order.productSnapshot?.name} subtitle={order.orderNumber}>
             <OrderTotals order={order} />
             <Button variant="primary" size="lg" className="mt-5 w-full justify-center" icon={Lock} loading={pay.isPending} onClick={() => pay.mutate()}>
               Pay {total}
@@ -121,7 +126,7 @@ export default function CheckoutPage() {
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
               {payment?.provider === 'stripe' ? 'Secured by Stripe. Card details never touch our servers.' : 'Prices include VAT. No surprises at payment.'}
             </p>
-          </Panel>
+          </Receipt>
           {payment?.provider === 'demo' && (
             <Alert tone="warning" className="mt-4" title="Test mode">
               This environment uses a test gateway — no real card is charged.

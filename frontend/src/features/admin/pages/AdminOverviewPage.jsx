@@ -124,7 +124,7 @@ export default function AdminOverviewPage() {
             </div>
           </Panel>
 
-          <div className="grid gap-6 xl:grid-cols-5">
+          <div className="grid gap-6 xl:grid-cols-5 xl:items-start">
             <Panel className="xl:col-span-3">
               <PanelHeader title="Revenue" description="VAT-inclusive takings per day" />
               <div className="px-3 py-4 sm:px-5">

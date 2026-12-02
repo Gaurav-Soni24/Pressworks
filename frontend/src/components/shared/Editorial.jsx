@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/cn';
 
 /*
@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
  * Fades/rises its content in the first time it scrolls into view.
  * Renders visible on the server/without IntersectionObserver and under reduced motion (CSS).
  */
-export function Reveal({ as = 'div', delay = 0, className, style, children, ...props }) {
+export function Reveal({ as: Tag = 'div', delay = 0, className, style, children, ...props }) {
   const ref = useRef(null);
   // The attribute is flipped on the DOM node directly: no re-render per element.
   useEffect(() => {
@@ -31,7 +31,11 @@ export function Reveal({ as = 'div', delay = 0, className, style, children, ...p
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  return createElement(as, { ref, 'data-reveal': 'in', className, style: { ...style, '--reveal-delay': `${delay}ms` }, ...props }, children);
+  return (
+    <Tag ref={ref} data-reveal="in" className={className} style={{ ...style, '--reveal-delay': `${delay}ms` }} {...props}>
+      {children}
+    </Tag>
+  );
 }
 
 /** Printer's crop marks at the four corners of whatever it wraps. */

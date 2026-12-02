@@ -70,7 +70,7 @@ export default function JobDetailPage() {
       />
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           <Panel>
             <PanelHeader title="Pipeline" description={`Current stage: ${STAGE_LABELS[order.stage]}`} />
             <div className="space-y-5 p-5">
@@ -97,6 +97,7 @@ export default function JobDetailPage() {
                       <span className="font-medium">{STAGE_LABELS[entry.stage]}</span>
                       {entry.note && <span className="text-ink-2"> — {entry.note}</span>}
                     </p>
+                    <p className="text-xs text-muted">{entry.byName ? `by ${entry.byName}` : 'System'}</p>
                   </div>
                   <span className="num shrink-0 text-xs text-muted">{dateTime(entry.at)}</span>
                 </li>
@@ -105,7 +106,7 @@ export default function JobDetailPage() {
           </Panel>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Panel>
             <PanelHeader title="Artwork" description={order.artwork.source === 'designer' ? 'Built in the online designer' : 'Uploaded by the customer'} />
             <div className="p-5">

@@ -54,8 +54,8 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">
-      <div className="container-page flex h-16 items-center justify-between gap-6">
-        <div className="flex items-center gap-10">
+      <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-6">
+        <div className="flex min-w-0 items-center gap-10">
           <Logo />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
             {NAV.map((item) => (
@@ -71,7 +71,7 @@ export function SiteHeader() {
             ))}
           </nav>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {user ? (
             <AccountMenu />
           ) : (
@@ -80,7 +80,8 @@ export function SiteHeader() {
                 Sign in
               </Button>
               <Button as={Link} to="/shop" variant="primary" size="sm">
-                Start an order
+                <span className="sm:hidden">Order</span>
+                <span className="hidden sm:inline">Start an order</span>
               </Button>
             </>
           )}

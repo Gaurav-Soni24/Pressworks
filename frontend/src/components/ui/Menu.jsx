@@ -11,8 +11,9 @@ export function Tooltip({ content, children, side = 'top', className }) {
         id={id}
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute left-1/2 z-40 w-max max-w-56 -translate-x-1/2 rounded-sm bg-ink px-2 py-1 text-xs text-paper opacity-0 shadow-pop transition-opacity duration-150',
-          'group-hover/tip:opacity-100 group-focus-within/tip:opacity-100',
+          'pointer-events-none absolute left-1/2 z-40 w-max max-w-56 -translate-x-1/2 rounded-sm bg-ink px-2 py-1 text-xs text-paper shadow-pop',
+          // display:none while hidden so the bubble never widens the page on phones
+          'hidden animate-fade-in group-hover/tip:block group-focus-within/tip:block',
           side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
         )}
       >

@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { formatMoney } from '@pressworks/shared';
 import { PAYMENT_STATUS, ROLES } from '../constants/index.js';
-import { Order } from '../models/Order.js';
+import * as orders from '../repositories/orders.js';
 import { ApiError } from '../utils/ApiError.js';
 
 const SELLER = {
@@ -17,8 +17,7 @@ export const invoiceNumberFor = (order) => `INV-${order.orderNumber.replace(/^PW
 
 /** Streams a VAT invoice PDF for a paid order. Customers only get their own. */
 export async function buildInvoice(orderId, user) {
-  const filter = user.role === ROLES.ADMIN ? { _id: orderId } : { _id: orderId, customer: user._id };
-  const order = await Order.findOne(filter).populate('customer', 'name email company address');
+  const order = await orders.find(orderId, { customer: user.role === ROLES.ADMIN ? undefined : user._id, withCustomer: true });
   if (!order) throw ApiError.notFound('Order not found');
   if (order.payment.status !== PAYMENT_STATUS.PAID) throw ApiError.conflict('Invoices are available once an order is paid');
 
@@ -36,7 +35,7 @@ export async function buildInvoice(orderId, user) {
   const meta = [
     ['Invoice no.', invoiceNumberFor(order)],
     ['Order', order.orderNumber],
-    ['Date', order.payment.paidAt.toLocaleDateString('en-GB')],
+    ['Date', new Date(order.payment.paidAt).toLocaleDateString('en-GB')],
     ['Payment', `${order.payment.provider} · ${order.payment.reference}`],
   ];
   meta.forEach(([k, v], i) => {

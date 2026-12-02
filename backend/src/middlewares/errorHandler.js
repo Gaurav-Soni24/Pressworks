@@ -1,4 +1,3 @@
-import mongoose from 'mongoose';
 import multer from 'multer';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -11,14 +10,22 @@ export function notFound(req, _res, next) {
 /** Converts known library errors into ApiErrors so responses stay consistent. */
 function normalise(err) {
   if (err instanceof ApiError) return err;
-  if (err instanceof mongoose.Error.ValidationError) {
-    const errors = Object.values(err.errors).map((e) => ({ field: e.path, message: e.message }));
-    return ApiError.unprocessable('Some values are invalid', errors);
-  }
-  if (err instanceof mongoose.Error.CastError) return ApiError.badRequest(`Invalid ${err.path}`);
-  if (err?.code === 11000) {
-    const field = Object.keys(err.keyValue ?? {})[0] ?? 'value';
-    return ApiError.conflict(`That ${field} is already in use`);
+  // Postgres constraint errors (SQLSTATE codes) → meaningful HTTP responses.
+  switch (err?.code) {
+    case '23505': {
+      // unique_violation, e.g. "Key (slug)=(race-bibs) already exists."
+      const field = err.detail?.match(/Key \(([^)]+)\)/)?.[1] ?? 'value';
+      return ApiError.conflict(`That ${field} is already in use`);
+    }
+    case '23503':
+      return ApiError.conflict('This record is linked to other data and cannot be changed that way');
+    case '23514':
+    case '23502':
+      return ApiError.unprocessable('Some values are invalid');
+    case '22P02':
+      return ApiError.badRequest('Invalid identifier');
+    default:
+      break;
   }
   if (err instanceof multer.MulterError) {
     const message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large' : err.message;

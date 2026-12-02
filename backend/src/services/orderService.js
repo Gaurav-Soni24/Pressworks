@@ -1,22 +1,17 @@
 import { calculatePrice, extractVariables, orientationOf, validateConfiguration } from '@pressworks/shared';
-import { PAYMENT_STATUS, ROLES } from '../constants/index.js';
-import { Design } from '../models/Design.js';
-import { Order } from '../models/Order.js';
-import { Product } from '../models/Product.js';
-import { Proof } from '../models/Proof.js';
-import { nextSequence } from '../models/Counter.js';
+import { ROLES } from '../constants/index.js';
+import { one, tx } from '../db/index.js';
+import { toAsset } from '../db/mappers.js';
+import * as catalog from '../repositories/catalog.js';
+import * as designs from '../repositories/designs.js';
+import * as orders from '../repositories/orders.js';
+import * as proofs from '../repositories/proofs.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getAccessibleAsset } from './assetService.js';
 import { assertMatchesSize, assertPrintable } from './designService.js';
 
-const ORDER_PREFIX = 'PW';
-
-async function nextOrderNumber() {
-  return `${ORDER_PREFIX}-${String(await nextSequence('order')).padStart(6, '0')}`;
-}
-
 export async function loadActiveProduct(productId) {
-  const product = await Product.findOne({ _id: productId, isActive: true }).populate('division', 'key name');
+  const product = await catalog.findProduct(productId, { activeOnly: true });
   if (!product) throw ApiError.notFound('Product not found');
   return product;
 }
@@ -38,8 +33,8 @@ function snapshotProduct(product) {
   };
 }
 
-const pickPricing = (p) => ({
-  currency: p.currency,
+const pickPricing = (p, currency) => ({
+  currency,
   listUnitNet: p.listUnitNet,
   discountPct: p.discountPct,
   unitNet: p.unitNet,
@@ -72,21 +67,27 @@ async function resolveArtwork(user, product, configuration, artwork) {
     quantity: configuration.quantity,
   };
 
-  let saved = artwork.designId ? await Design.findOne({ _id: artwork.designId, owner: user._id }) : null;
+  let saved = artwork.designId ? await designs.findById(artwork.designId, { ownerId: user._id }) : null;
   const unchangedApproved =
-    saved?.status === 'approved' &&
-    saved.background === fields.background &&
-    JSON.stringify(saved.elements) === JSON.stringify(fields.elements);
+    saved?.status === 'approved' && saved.background === fields.background && JSON.stringify(saved.elements) === JSON.stringify(fields.elements);
   if (unchangedApproved) {
     // Reusing approved artwork as-is — keep the single saved copy.
   } else if (saved?.status === 'draft') {
-    Object.assign(saved, fields);
-    await saved.save();
+    saved = await designs.update(saved._id, fields, { owner: user._id });
   } else {
-    saved = await Design.create({ ...fields, owner: user._id, product: product._id });
+    saved = await designs.create({ ...fields, owner: user._id, product: product._id });
   }
 
   return { artwork: { source: 'designer', design: saved._id }, variables: extractVariables(design.elements) };
+}
+
+/** Inserts the order and its first history entry atomically. */
+async function insertQuote(user, data, note) {
+  return tx(async () => {
+    const id = await orders.insert({ ...data, orderNumber: await orders.nextOrderNumber(), customer: user._id });
+    await orders.addHistory(id, { stage: 'quote', by: user._id, note });
+    return orders.find(id);
+  });
 }
 
 /**
@@ -117,30 +118,30 @@ export async function createOrder(user, input, { reorderOf } = {}) {
   configuration.orientation = orientationOf(configuration.widthMm, configuration.heightMm);
   configuration.materialLabel = pricing.materialLabel;
 
-  return Order.create({
-    orderNumber: await nextOrderNumber(),
-    customer: user._id,
-    product: product._id,
-    productSnapshot: snapshotProduct(product),
-    configuration,
-    pricing: { ...pickPricing(pricing), currency: product.pricing.currency },
-    artwork,
-    variableData,
-    customerNotes: input.notes,
-    reorderOf,
-    stage: 'quote',
-    stageHistory: [{ stage: 'quote', by: user._id, note: reorderOf ? 'Reorder from saved design' : 'Quote created' }],
-  });
+  return insertQuote(
+    user,
+    {
+      product: product._id,
+      productSnapshot: snapshotProduct(product),
+      configuration,
+      pricing: pickPricing(pricing, product.pricing.currency ?? 'GBP'),
+      artwork,
+      variableData,
+      customerNotes: input.notes,
+      reorderOf,
+    },
+    reorderOf ? 'Reorder from saved design' : 'Quote created',
+  );
 }
 
 /** One-click reorder: same configuration and approved artwork, re-priced at today's rates. */
 export async function reorder(orderId, user) {
-  const original = await Order.findOne({ _id: orderId, customer: user._id });
+  const original = await orders.find(orderId, { customer: user._id });
   if (!original) throw ApiError.notFound('Order not found');
   if (!original.approvedProof) throw ApiError.conflict('Only orders with approved artwork can be reordered');
 
   const product = await loadActiveProduct(original.product);
-  const approved = await Proof.findById(original.approvedProof);
+  const approved = await proofs.findById(original.approvedProof);
   const configuration = {
     widthMm: original.configuration.widthMm,
     heightMm: original.configuration.heightMm,
@@ -152,11 +153,11 @@ export async function reorder(orderId, user) {
   // The reorder points at the exact approved revision, not the (possibly edited) saved design.
   let artwork;
   if (approved.design?.elements) {
-    const design = await Design.create({
+    const design = await designs.create({
       owner: user._id,
       product: product._id,
       name: `${original.productSnapshot.name} — reorder of ${original.orderNumber}`,
-      ...approved.toObject().design,
+      ...approved.design,
       materialKey: configuration.materialKey,
       quantity: configuration.quantity,
       status: 'approved',
@@ -167,81 +168,98 @@ export async function reorder(orderId, user) {
     artwork = { source: 'upload', upload: approved.upload };
   }
 
-  return Order.create({
-    orderNumber: await nextOrderNumber(),
-    customer: user._id,
-    product: product._id,
-    productSnapshot: snapshotProduct(product),
-    configuration: { ...configuration, orientation: original.configuration.orientation, materialLabel: pricing.materialLabel },
-    pricing: { ...pickPricing(pricing), currency: product.pricing.currency },
-    artwork,
-    variableData: original.variableData,
-    reorderOf: original._id,
-    stage: 'quote',
-    stageHistory: [{ stage: 'quote', by: user._id, note: `Reorder of ${original.orderNumber}` }],
-  });
+  return insertQuote(
+    user,
+    {
+      product: product._id,
+      productSnapshot: snapshotProduct(product),
+      configuration: { ...configuration, orientation: original.configuration.orientation, materialLabel: pricing.materialLabel },
+      pricing: pickPricing(pricing, product.pricing.currency ?? 'GBP'),
+      artwork,
+      variableData: original.variableData,
+      reorderOf: original._id,
+    },
+    `Reorder of ${original.orderNumber}`,
+  );
 }
 
 /** Reorder from a saved, approved design (dashboard "Order again"). */
 export async function orderFromDesign(designId, user, { quantity } = {}) {
-  const design = await Design.findOne({ _id: designId, owner: user._id });
+  const design = await designs.findById(designId, { ownerId: user._id });
   if (!design) throw ApiError.notFound('Design not found');
   // Approved artwork that already went through proofing skips re-approval, like a reorder.
   const reorderOf = design.status === 'approved' ? design.lastOrder : undefined;
   return createOrder(
     user,
     {
-    productId: design.product,
-    configuration: {
-      widthMm: design.widthMm,
-      heightMm: design.heightMm,
-      materialKey: design.materialKey,
-      quantity: quantity ?? design.quantity ?? 1,
-    },
-    artwork: {
-      source: 'designer',
-      designId: design._id,
-      name: design.name,
-      design: { widthMm: design.widthMm, heightMm: design.heightMm, background: design.background, elements: design.elements },
-    },
+      productId: design.product,
+      configuration: {
+        widthMm: design.widthMm,
+        heightMm: design.heightMm,
+        materialKey: design.materialKey,
+        quantity: quantity ?? design.quantity ?? 1,
+      },
+      artwork: {
+        source: 'designer',
+        designId: design._id,
+        name: design.name,
+        design: { widthMm: design.widthMm, heightMm: design.heightMm, background: design.background, elements: design.elements },
+      },
     },
     { reorderOf },
   );
 }
 
-export async function listCustomerOrders(user, { limit, skip }, { stage } = {}) {
-  const filter = { customer: user._id, ...(stage && { stage }) };
-  const [items, total] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).select('-productionFiles.files.key -productionFiles.directory'),
-    Order.countDocuments(filter),
+/** Customers never see where production files are stored. */
+function hideProductionPaths(order) {
+  return { ...order, productionFiles: { status: order.productionFiles.status, generatedAt: order.productionFiles.generatedAt } };
+}
+
+export async function listCustomerOrders(user, paging, { stage } = {}) {
+  const { items, total } = await orders.listForCustomer(user._id, paging, { stage });
+  return { items: items.map(hideProductionPaths), total };
+}
+
+/** Embeds the related records the order page shows (design, upload, CSV, original order). */
+async function embedRelations(order) {
+  const [design, upload, csv, original] = await Promise.all([
+    order.artwork.design ? designs.findById(order.artwork.design) : null,
+    order.artwork.upload ? one('select * from assets where id = $1', [order.artwork.upload]) : null,
+    order.variableData?.asset ? one('select * from assets where id = $1', [order.variableData.asset]) : null,
+    order.reorderOf ? one('select id, order_number from orders where id = $1', [order.reorderOf]) : null,
   ]);
-  return { items, total };
+  const uploadAsset = toAsset(upload);
+  const csvAsset = toAsset(csv);
+  return {
+    ...order,
+    artwork: {
+      ...order.artwork,
+      design: design
+        ? { _id: design._id, name: design.name, widthMm: design.widthMm, heightMm: design.heightMm, background: design.background, elements: design.elements, status: design.status }
+        : order.artwork.design,
+      upload: uploadAsset ? { _id: uploadAsset._id, originalName: uploadAsset.originalName, extension: uploadAsset.extension, size: uploadAsset.size } : order.artwork.upload,
+    },
+    variableData: order.variableData && {
+      ...order.variableData,
+      asset: csvAsset ? { _id: csvAsset._id, originalName: csvAsset.originalName, csv: csvAsset.csv } : order.variableData.asset,
+    },
+    reorderOf: original ? { _id: original.id, orderNumber: original.order_number } : order.reorderOf,
+  };
 }
 
 /**
  * Loads an order with role-appropriate visibility: customers only see their own
- * orders and never see production files.
+ * orders and never see production file locations.
  */
 export async function getOrderFor(orderId, user) {
   const isAdmin = user.role === ROLES.ADMIN;
-  const filter = isAdmin ? { _id: orderId } : { _id: orderId, customer: user._id };
-  const order = await Order.findOne(filter)
-    .populate('customer', 'name email company phone')
-    .populate('artwork.design', 'name widthMm heightMm background elements status')
-    .populate('artwork.upload', 'originalName extension size')
-    .populate('variableData.asset', 'originalName csv')
-    .populate('reorderOf', 'orderNumber');
+  const order = await orders.find(orderId, { customer: isAdmin ? undefined : user._id, withCustomer: true });
   if (!order) throw ApiError.notFound('Order not found');
-  if (!isAdmin) {
-    const json = order.toJSON();
-    json.productionFiles = { status: order.productionFiles.status, generatedAt: order.productionFiles.generatedAt };
-    return json;
-  }
-  return order;
+  const full = await embedRelations(order);
+  return isAdmin ? full : hideProductionPaths(full);
 }
 
 /** Customers may discard an unpaid quote. */
 export async function cancelQuote(orderId, user) {
-  const result = await Order.deleteOne({ _id: orderId, customer: user._id, 'payment.status': PAYMENT_STATUS.UNPAID, stage: 'quote' });
-  if (!result.deletedCount) throw ApiError.conflict('Only unpaid quotes can be removed');
+  if (!(await orders.removeQuote(orderId, user._id))) throw ApiError.conflict('Only unpaid quotes can be removed');
 }

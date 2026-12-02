@@ -3,7 +3,7 @@ import { parse } from 'csv-parse/sync';
 import sharp from 'sharp';
 import { env } from '../config/env.js';
 import { ARTWORK_MIME_TYPES, ASSET_KINDS, CSV_MIME_TYPES, IMAGE_MIME_TYPES, ROLES } from '../constants/index.js';
-import { Asset } from '../models/Asset.js';
+import * as assets from '../repositories/assets.js';
 import { ApiError } from '../utils/ApiError.js';
 import { storage } from './storageService.js';
 
@@ -81,7 +81,7 @@ export async function saveUpload(file, { owner, kind }) {
   if (!sniffMatches(file.buffer, extension))
     throw ApiError.badRequest('The file contents do not match its type');
 
-  const asset = new Asset({
+  const asset = {
     owner,
     kind,
     originalName: file.originalname.slice(0, 200),
@@ -90,7 +90,7 @@ export async function saveUpload(file, { owner, kind }) {
     size: file.size,
     key: `uploads/${owner}/${randomUUID()}.${extension}`,
     isPublic: kind === ASSET_KINDS.GALLERY,
-  });
+  };
 
   if (['png', 'jpg', 'webp', 'svg'].includes(extension)) {
     try {
@@ -107,14 +107,14 @@ export async function saveUpload(file, { owner, kind }) {
     asset.csv = { columns, rowCount: records.length };
   }
 
+  // Bytes first, then the row: a failed upload never leaves a record pointing at nothing.
   await storage.put(asset.key, file.buffer);
-  await asset.save();
-  return asset;
+  return assets.create(asset);
 }
 
 /** Loads an asset the user is allowed to use: their own, a public one, or any for admins. */
 export async function getAccessibleAsset(id, user, { kind } = {}) {
-  const asset = await Asset.findById(id);
+  const asset = await assets.findById(id);
   if (!asset) throw ApiError.notFound('File not found');
   const allowed = asset.isPublic || user?.role === ROLES.ADMIN || (user && String(asset.owner) === String(user._id));
   if (!allowed) throw ApiError.notFound('File not found');

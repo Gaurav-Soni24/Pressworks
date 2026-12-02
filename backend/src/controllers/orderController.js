@@ -1,11 +1,12 @@
-import { Order } from '../models/Order.js';
-import { Proof } from '../models/Proof.js';
-import { Design } from '../models/Design.js';
+import * as assets from '../repositories/assets.js';
+import * as designs from '../repositories/designs.js';
+import * as orders from '../repositories/orders.js';
+import * as proofRepo from '../repositories/proofs.js';
 import { buildInvoice } from '../services/invoiceService.js';
 import * as orderService from '../services/orderService.js';
 import * as paymentService from '../services/paymentService.js';
 import * as proofService from '../services/proofService.js';
-import { storage } from '../services/storageService.js';
+import { sendFile } from '../services/storageService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getPagination, paginationMeta } from '../utils/pagination.js';
 import { created, ok } from '../utils/respond.js';
@@ -65,22 +66,23 @@ export async function submitRevision(req, res) {
 
 /** Proof preview image — visible to the order's customer and to admins only. */
 export async function proofPreview(req, res) {
-  const proof = await Proof.findById(req.params.proofId);
+  const proof = await proofRepo.findById(req.params.proofId);
   if (!proof?.previewKey) throw ApiError.notFound('Preview not available');
   await orderService.getOrderFor(proof.order, req.user); // ownership check
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'private, max-age=86400');
-  storage.stream(proof.previewKey).on('error', () => res.destroy()).pipe(res);
+  await sendFile(res, proof.previewKey);
 }
 
 /** The original uploaded artwork behind a proof (e.g. a PDF the studio issued). */
 export async function proofFile(req, res) {
-  const proof = await Proof.findById(req.params.proofId).populate('upload');
-  if (!proof?.upload) throw ApiError.notFound('This proof has no attached file');
+  const proof = await proofRepo.findById(req.params.proofId);
+  const upload = proof?.upload ? await assets.findById(proof.upload) : null;
+  if (!upload) throw ApiError.notFound('This proof has no attached file');
   await orderService.getOrderFor(proof.order, req.user); // ownership check
-  res.attachment(`proof-v${proof.version}.${proof.upload.extension}`);
+  res.attachment(`proof-v${proof.version}.${upload.extension}`);
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  storage.stream(proof.upload.key).on('error', () => res.destroy()).pipe(res);
+  await sendFile(res, upload.key);
 }
 
 export async function approveProof(req, res) {
@@ -93,23 +95,8 @@ export async function requestChanges(req, res) {
 
 /** Everything the customer dashboard needs in one round-trip. */
 export async function dashboard(req, res) {
-  const customer = req.user._id;
-  const [stageCounts, recent, activeProofs, savedDesigns, spend] = await Promise.all([
-    Order.aggregate([{ $match: { customer } }, { $group: { _id: '$stage', count: { $sum: 1 } } }]),
-    Order.find({ customer }).sort({ createdAt: -1 }).limit(5).select('orderNumber stage productSnapshot configuration pricing payment createdAt approvedProof productionFiles.status'),
-    Order.find({ customer, stage: { $in: ['proof', 'artwork'] }, approvedProof: null }).sort({ updatedAt: -1 }).limit(5).select('orderNumber stage productSnapshot currentProofVersion updatedAt'),
-    Design.countDocuments({ owner: customer }),
-    Order.aggregate([{ $match: { customer, 'payment.status': 'paid' } }, { $group: { _id: null, total: { $sum: '$pricing.total' }, orders: { $sum: 1 } } }]),
-  ]);
-  const proofStatus = await Proof.find({ order: { $in: activeProofs.map((o) => o._id) } }).sort({ version: -1 }).select('order version status createdAt');
-  const latestByOrder = new Map();
-  for (const p of proofStatus) if (!latestByOrder.has(String(p.order))) latestByOrder.set(String(p.order), p);
-
-  ok(res, {
-    stageCounts: Object.fromEntries(stageCounts.map((s) => [s._id, s.count])),
-    recentOrders: recent,
-    activeProofs: activeProofs.map((o) => ({ ...o.toJSON(), latestProof: latestByOrder.get(String(o._id)) ?? null })),
-    savedDesigns,
-    lifetime: { spend: spend[0]?.total ?? 0, paidOrders: spend[0]?.orders ?? 0 },
-  });
+  const [summary, savedDesigns] = await Promise.all([orders.dashboard(req.user._id), designs.countForOwner(req.user._id)]);
+  // Customers never see where production files are stored.
+  const hidePaths = (o) => ({ ...o, productionFiles: { status: o.productionFiles.status, generatedAt: o.productionFiles.generatedAt } });
+  ok(res, { ...summary, recentOrders: summary.recentOrders.map(hidePaths), activeProofs: summary.activeProofs.map(hidePaths), savedDesigns });
 }

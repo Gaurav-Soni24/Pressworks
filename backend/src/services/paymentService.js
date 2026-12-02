@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { env } from '../config/env.js';
+import { tx } from '../db/index.js';
 import { PAYMENT_STATUS } from '../constants/index.js';
 import { stripe } from '../integrations/stripe.js';
-import { Order } from '../models/Order.js';
-import { User } from '../models/User.js';
+import * as orders from '../repositories/orders.js';
+import * as users from '../repositories/users.js';
 import { ApiError } from '../utils/ApiError.js';
 import { logger } from '../utils/logger.js';
 import { emails } from './emailService.js';
@@ -16,7 +17,7 @@ import { approveProof, issueInitialProof } from './proofService.js';
  *  - demo:   a clearly labelled test gateway for local review without Stripe keys
  */
 async function loadPayableOrder(orderId, user) {
-  const order = await Order.findOne({ _id: orderId, customer: user._id });
+  const order = await orders.find(orderId, { customer: user._id });
   if (!order) throw ApiError.notFound('Order not found');
   if (order.payment.status === PAYMENT_STATUS.PAID) throw ApiError.conflict('This order has already been paid');
   return order;
@@ -26,8 +27,7 @@ export async function startCheckout(orderId, user) {
   const order = await loadPayableOrder(orderId, user);
 
   if (env.PAYMENT_PROVIDER === 'demo') {
-    order.payment.provider = 'demo';
-    await order.save();
+    await orders.update(order._id, { paymentProvider: 'demo' });
     return { provider: 'demo', url: `/checkout/${order._id}/pay` };
   }
 
@@ -53,9 +53,7 @@ export async function startCheckout(orderId, user) {
     cancel_url: `${env.CLIENT_URL}/checkout/${order._id}`,
   });
 
-  order.payment.provider = 'stripe';
-  order.payment.sessionId = session.id;
-  await order.save();
+  await orders.update(order._id, { paymentProvider: 'stripe', paymentSessionId: session.id });
   return { provider: 'stripe', url: session.url };
 }
 
@@ -65,22 +63,19 @@ export async function startCheckout(orderId, user) {
  * their proof is approved immediately and print files generate straight away.
  */
 export async function markPaid(orderId, { provider, reference }) {
-  const order = await Order.findOneAndUpdate(
-    { _id: orderId, 'payment.status': PAYMENT_STATUS.UNPAID },
-    {
-      $set: {
-        'payment.status': PAYMENT_STATUS.PAID,
-        'payment.provider': provider,
-        'payment.reference': reference,
-        'payment.paidAt': new Date(),
-      },
-    },
-    { returnDocument: 'after' },
-  );
-  if (!order) return Order.findById(orderId); // already processed
+  // Conditional on still being unpaid, so the webhook and the redirect can't both process it.
+  const order = await tx(async () => {
+    const paid = await orders.update(
+      orderId,
+      { paymentStatus: PAYMENT_STATUS.PAID, paymentProvider: provider, paymentReference: reference, paidAt: new Date() },
+      { paymentStatus: PAYMENT_STATUS.UNPAID },
+    );
+    if (!paid) return null;
+    return moveToStage(paid, 'order', { note: `Payment received via ${provider}` });
+  });
+  if (!order) return orders.find(orderId); // already processed
 
-  await moveToStage(order, 'order', { note: `Payment received via ${provider}` });
-  const customer = await User.findById(order.customer);
+  const customer = await users.findById(order.customer);
   emails.orderConfirmed(order, customer);
 
   const proof = await issueInitialProof(order);
@@ -89,7 +84,7 @@ export async function markPaid(orderId, { provider, reference }) {
   } else {
     emails.proofReady(order, customer, proof);
   }
-  return Order.findById(orderId);
+  return orders.find(orderId);
 }
 
 export async function completeDemoPayment(orderId, user) {
@@ -100,7 +95,7 @@ export async function completeDemoPayment(orderId, user) {
 
 /** Called on the Stripe success redirect — verifies with Stripe, never trusts the URL. */
 export async function confirmStripeSession(orderId, user, sessionId) {
-  const order = await Order.findOne({ _id: orderId, customer: user._id });
+  const order = await orders.find(orderId, { customer: user._id });
   if (!order) throw ApiError.notFound('Order not found');
   if (order.payment.status === PAYMENT_STATUS.PAID) return order;
   if (env.PAYMENT_PROVIDER !== 'stripe') throw ApiError.badRequest('Stripe is not enabled');

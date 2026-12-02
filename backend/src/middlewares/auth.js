@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { AUTH_COOKIE } from '../constants/index.js';
-import { User } from '../models/User.js';
+import * as users from '../repositories/users.js';
 import { ApiError } from '../utils/ApiError.js';
 
 /**
@@ -25,10 +25,12 @@ async function resolveUser(req) {
     return null;
   }
   // Role always comes from the database, never from the token or the client.
-  const user = await User.findById(payload.sub);
+  // A malformed subject can't match a UUID column, so treat it as signed out.
+  if (typeof payload.sub !== 'string' || !/^[0-9a-f-]{36}$/i.test(payload.sub)) return null;
+  const user = await users.findById(payload.sub);
   if (!user || !user.isActive) return null;
   // Tokens issued before a password change are rejected.
-  if (user.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime() - 1000) return null;
+  if (user.passwordChangedAt && payload.iat * 1000 < new Date(user.passwordChangedAt).getTime() - 1000) return null;
   return user;
 }
 

@@ -1,11 +1,18 @@
 import { createApp } from './app.js';
-import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { connectDatabase, dbKind, disconnectDatabase } from './db/index.js';
+import { migrate } from './db/migrate.js';
+import { storage } from './services/storageService.js';
 import { logger } from './utils/logger.js';
 
 async function start() {
   await connectDatabase();
-  logger.info('MongoDB connected');
+  // Schema migrations are idempotent and run on every boot, so a fresh Supabase
+  // project is ready the first time the API starts.
+  await migrate({ log: (m) => logger.info(m) });
+  logger.info(`Database connected (${dbKind()})`);
+  if (await storage.ensureBucket()) logger.info(`Created storage bucket ${env.SUPABASE_STORAGE_BUCKET}`);
+  logger.info(`File storage: ${env.STORAGE_DRIVER}`);
 
   const server = createApp().listen(env.PORT, () => {
     logger.info(`Pressworks API listening on http://localhost:${env.PORT} (${env.NODE_ENV}, payments: ${env.PAYMENT_PROVIDER})`);

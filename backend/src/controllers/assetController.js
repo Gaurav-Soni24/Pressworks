@@ -1,6 +1,6 @@
 import { ASSET_KINDS, ROLES } from '../constants/index.js';
 import { getAccessibleAsset, saveUpload } from '../services/assetService.js';
-import { storage } from '../services/storageService.js';
+import { sendFile } from '../services/storageService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { created } from '../utils/respond.js';
 
@@ -26,5 +26,5 @@ export async function file(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', asset.isPublic ? 'public, max-age=86400' : 'private, max-age=3600');
   if (req.query.download === '1') res.attachment(asset.originalName);
-  storage.stream(asset.key).on('error', () => res.destroy()).pipe(res);
+  await sendFile(res, asset.key);
 }

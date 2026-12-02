@@ -1,4 +1,4 @@
-import { Product } from '../models/Product.js';
+import * as catalogRepo from '../repositories/catalog.js';
 import * as catalog from '../services/catalogService.js';
 import { priceConfiguration } from '../services/orderService.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -19,7 +19,7 @@ export async function productDetail(req, res) {
 
 /** Public instant-price endpoint — the server-side twin of the browser calculator. */
 export async function quote(req, res) {
-  const product = await Product.findOne({ _id: req.body.productId, isActive: true });
+  const product = await catalogRepo.findProduct(req.body.productId, { activeOnly: true });
   if (!product) throw ApiError.notFound('Product not found');
   ok(res, priceConfiguration(product, req.body.configuration));
 }

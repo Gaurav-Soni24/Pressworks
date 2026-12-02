@@ -1,9 +1,10 @@
 import sharp from 'sharp';
 import { ZipArchive } from 'archiver';
 import { FILE_STATUS } from '../constants/index.js';
-import { Asset } from '../models/Asset.js';
-import { Order } from '../models/Order.js';
-import { Proof } from '../models/Proof.js';
+import { tx } from '../db/index.js';
+import * as assets from '../repositories/assets.js';
+import * as orders from '../repositories/orders.js';
+import * as proofs from '../repositories/proofs.js';
 import { loadImages } from '../render/images.js';
 import { rasterToPdf, renderDesignPdf } from '../render/renderPdf.js';
 import { renderDesignPng } from '../render/renderPng.js';
@@ -42,7 +43,7 @@ async function buildFromDesign(order, proof, base) {
   const outputs = [];
 
   if (order.variableData?.asset) {
-    const asset = await Asset.findById(order.variableData.asset);
+    const asset = await assets.findById(order.variableData.asset);
     const rows = await readCsvRows(asset);
     // One artwork file per CSV row, plus a combined imposition-ready PDF.
     const perRow = [];
@@ -94,7 +95,7 @@ async function buildFromDesign(order, proof, base) {
 async function buildFromUpload(order, proof, base) {
   const { bleedMm, dpi } = order.productSnapshot.print;
   const { widthMm, heightMm } = order.configuration;
-  const asset = await Asset.findById(proof.upload);
+  const asset = await assets.findById(proof.upload);
   const raw = await storage.read(asset.key);
 
   // PDF / AI artwork is already production vector — pass it through untouched for pre-press.
@@ -120,13 +121,10 @@ async function buildFromUpload(order, proof, base) {
  * proof. Safe to re-run: it replaces the previous output.
  */
 export async function generatePrintFiles(orderId) {
-  const order = await Order.findById(orderId);
+  const order = await orders.find(orderId);
   if (!order?.approvedProof) return;
-  const proof = await Proof.findById(order.approvedProof);
-
-  order.productionFiles.status = FILE_STATUS.GENERATING;
-  order.productionFiles.error = undefined;
-  await order.save();
+  const proof = await proofs.findById(order.approvedProof);
+  await orders.update(order._id, { filesStatus: FILE_STATUS.GENERATING, filesError: null });
 
   try {
     const base = outputBaseName(order);
@@ -141,13 +139,17 @@ export async function generatePrintFiles(orderId) {
       files.push({ kind: output.kind, label: output.label, filename: output.filename, key, size: output.data.length });
     }
 
-    order.productionFiles = { status: FILE_STATUS.READY, directory, generatedAt: new Date(), files };
-    await order.save();
+    // File rows and the READY flag land together.
+    await tx(async () => {
+      await orders.replaceFiles(order._id, files);
+      await orders.update(order._id, { filesStatus: FILE_STATUS.READY, filesDirectory: directory, filesGeneratedAt: new Date(), filesError: null });
+    });
   } catch (err) {
     logger.error(`Print-file generation failed for ${order.orderNumber}`, err);
-    order.productionFiles.status = FILE_STATUS.FAILED;
-    order.productionFiles.error = 'Print-file generation failed. Check the artwork and regenerate.';
-    await order.save();
+    await orders.update(order._id, {
+      filesStatus: FILE_STATUS.FAILED,
+      filesError: 'Print-file generation failed. Check the artwork and regenerate.',
+    });
   }
 }
 

@@ -1,6 +1,6 @@
 import { findOutOfBounds } from '@pressworks/shared';
-import { Design } from '../models/Design.js';
-import { Product } from '../models/Product.js';
+import * as catalog from '../repositories/catalog.js';
+import * as designs from '../repositories/designs.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getAccessibleAsset } from './assetService.js';
 
@@ -30,29 +30,15 @@ export function assertMatchesSize(design, configuration) {
 }
 
 async function loadProduct(productId) {
-  const product = await Product.findById(productId);
+  const product = await catalog.findProduct(productId);
   if (!product) throw ApiError.notFound('Product not found');
   return product;
 }
 
-export async function listDesigns(user, { limit, skip }, { status } = {}) {
-  const filter = { owner: user._id, ...(status && { status }) };
-  const [items, total] = await Promise.all([
-    Design.find(filter)
-      .sort({ updatedAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate({ path: 'product', select: 'name slug division print sizing', populate: { path: 'division', select: 'key name' } }),
-    Design.countDocuments(filter),
-  ]);
-  return { items, total };
-}
+export const listDesigns = (user, paging, { status } = {}) => designs.listForOwner(user._id, paging, { status });
 
 export async function getOwnDesign(id, user) {
-  const design = await Design.findOne({ _id: id, owner: user._id }).populate({
-    path: 'product',
-    populate: { path: 'division', select: 'key name' },
-  });
+  const design = await designs.findWithProduct(id, user._id);
   if (!design) throw ApiError.notFound('Design not found');
   return design;
 }
@@ -60,7 +46,7 @@ export async function getOwnDesign(id, user) {
 export async function createDesign(user, input) {
   const product = await loadProduct(input.productId);
   await assertPrintable(input, product, user);
-  return Design.create({
+  return designs.create({
     owner: user._id,
     product: product._id,
     name: input.name,
@@ -74,18 +60,15 @@ export async function createDesign(user, input) {
 }
 
 export async function updateDesign(id, user, input) {
-  const design = await Design.findOne({ _id: id, owner: user._id });
+  const design = await designs.findById(id, { ownerId: user._id });
   if (!design) throw ApiError.notFound('Design not found');
   const product = await loadProduct(design.product);
-  const next = { ...design.toObject(), ...input };
-  await assertPrintable(next, product, user);
-  // Editing approved artwork creates a fresh draft so the approved version stays intact.
-  Object.assign(design, input, design.status === 'approved' && input.elements ? { status: 'draft', approvedAt: null } : {});
-  await design.save();
-  return design;
+  await assertPrintable({ ...design, ...input }, product, user);
+  // Editing approved artwork turns it back into a draft until it is proofed again.
+  const reset = design.status === 'approved' && input.elements ? { status: 'draft', approvedAt: null } : {};
+  return designs.update(id, { ...input, ...reset }, { owner: user._id });
 }
 
 export async function deleteDesign(id, user) {
-  const result = await Design.deleteOne({ _id: id, owner: user._id });
-  if (!result.deletedCount) throw ApiError.notFound('Design not found');
+  if (!(await designs.remove(id, user._id))) throw ApiError.notFound('Design not found');
 }

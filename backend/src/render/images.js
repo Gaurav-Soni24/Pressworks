@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { Asset } from '../models/Asset.js';
+import * as assetRepo from '../repositories/assets.js';
 import { storage } from '../services/storageService.js';
 
 const RASTER_DENSITY = 300;
@@ -11,7 +11,7 @@ const RASTER_DENSITY = 300;
  */
 export async function loadImages(elements = []) {
   const ids = [...new Set(elements.filter((e) => e.type === 'image' && e.assetId).map((e) => String(e.assetId)))];
-  const assets = await Asset.find({ _id: { $in: ids } });
+  const assets = ids.length ? await assetRepo.findByIds(ids) : [];
   const images = new Map();
   for (const asset of assets) {
     const raw = await storage.read(asset.key);

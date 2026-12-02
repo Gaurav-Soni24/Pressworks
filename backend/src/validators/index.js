@@ -1,9 +1,8 @@
-import mongoose from 'mongoose';
 import { z } from 'zod';
 import { STAGES } from '@pressworks/shared';
 import { FONT_FAMILIES, ROLES } from '../constants/index.js';
 
-export const objectId = z.string().refine((v) => mongoose.isValidObjectId(v), 'Invalid id');
+export const objectId = z.uuid('Invalid id');
 export const idParams = z.object({ id: objectId });
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex colour');

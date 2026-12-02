@@ -10,7 +10,7 @@ export const XERO_SALES_ACCOUNT = '200';
 export const XERO_TAX_TYPE = 'OUTPUT2'; // UK 20% VAT on income
 
 export function toXeroInvoice(order) {
-  const date = order.payment.paidAt.toISOString().slice(0, 10);
+  const date = new Date(order.payment.paidAt).toISOString().slice(0, 10);
   const lineItems = [
     {
       Description: `${order.productSnapshot.name} ${order.configuration.widthMm}x${order.configuration.heightMm}mm ${order.configuration.materialLabel} (${order.orderNumber})`,

@@ -10,6 +10,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { date, dims, money, number } from '@/lib/format';
 import { keys } from '@/lib/queryClient';
 import { adminApi, catalogApi } from '@/services';
+import { PipelineStrip } from '../components/PipelineStrip';
 
 const FILTER_KEYS = ['search', 'stage', 'division', 'files', 'from', 'to', 'sort', 'order', 'customer', 'view'];
 const PAGE_SIZE = 20;
@@ -96,9 +97,11 @@ export default function JobsPage({ view = 'active' }) {
         </Alert>
       )}
 
+      {!isArchive && <PipelineStrip stages={stageOptions} active={params.get('stage') ?? ''} onSelect={(stage) => update({ stage })} />}
+
       <Panel>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-          <div className="relative min-w-56 flex-1">
+        <div className="grid grid-cols-2 gap-2 border-b border-line p-3 sm:flex sm:flex-wrap sm:items-center">
+          <div className="relative col-span-2 min-w-56 sm:flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
             <Input
               size="sm"
@@ -111,7 +114,7 @@ export default function JobsPage({ view = 'active' }) {
             />
           </div>
           {!isArchive && (
-            <Select size="sm" className="w-40" aria-label="Stage" value={params.get('stage') ?? ''} onChange={(e) => update({ stage: e.target.value })}>
+            <Select size="sm" className="w-full sm:w-40" aria-label="Stage" value={params.get('stage') ?? ''} onChange={(e) => update({ stage: e.target.value })}>
               <option value="">All stages</option>
               {stageOptions.map((s) => (
                 <option key={s} value={s}>
@@ -120,7 +123,7 @@ export default function JobsPage({ view = 'active' }) {
               ))}
             </Select>
           )}
-          <Select size="sm" className="w-44" aria-label="Product family" value={params.get('division') ?? ''} onChange={(e) => update({ division: e.target.value })}>
+          <Select size="sm" className="w-full sm:w-44" aria-label="Product family" value={params.get('division') ?? ''} onChange={(e) => update({ division: e.target.value })}>
             <option value="">All product families</option>
             {divisions.map((d) => (
               <option key={d.key} value={d.key}>
@@ -129,20 +132,15 @@ export default function JobsPage({ view = 'active' }) {
             ))}
           </Select>
           {!isArchive && (
-            <Select size="sm" className="w-40" aria-label="Print files" value={params.get('files') ?? ''} onChange={(e) => update({ files: e.target.value })}>
+            <Select size="sm" className="w-full sm:w-40" aria-label="Print files" value={params.get('files') ?? ''} onChange={(e) => update({ files: e.target.value })}>
               <option value="">Any file status</option>
               <option value="ready">Files ready</option>
               <option value="locked">Files locked</option>
             </Select>
           )}
-          <div className="flex items-center gap-1.5">
-            <Input size="sm" type="date" aria-label="Created from" value={params.get('from') ?? ''} onChange={(e) => update({ from: e.target.value })} className="w-36" />
-            <span className="text-xs text-muted">to</span>
-            <Input size="sm" type="date" aria-label="Created to" value={params.get('to') ?? ''} onChange={(e) => update({ to: e.target.value })} className="w-36" />
-          </div>
           <Select
             size="sm"
-            className="w-40"
+            className="w-full sm:w-40"
             aria-label="Sort"
             value={`${params.get('sort') ?? 'created'}:${params.get('order') ?? 'desc'}`}
             onChange={(e) => {
@@ -155,6 +153,11 @@ export default function JobsPage({ view = 'active' }) {
             <option value="total:desc">Highest value</option>
             <option value="total:asc">Lowest value</option>
           </Select>
+          <div className="col-span-2 flex items-center gap-1.5">
+            <Input size="sm" type="date" aria-label="Created from" value={params.get('from') ?? ''} onChange={(e) => update({ from: e.target.value })} className="w-full sm:w-36" />
+            <span className="text-xs text-muted">to</span>
+            <Input size="sm" type="date" aria-label="Created to" value={params.get('to') ?? ''} onChange={(e) => update({ to: e.target.value })} className="w-full sm:w-36" />
+          </div>
           {activeFilters > 0 && (
             <Button size="sm" variant="ghost" icon={X} onClick={clearFilters}>
               Clear ({activeFilters})

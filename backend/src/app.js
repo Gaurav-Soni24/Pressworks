@@ -1,0 +1,36 @@
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { env } from './config/env.js';
+import * as payments from './controllers/paymentController.js';
+import { errorHandler, notFound } from './middlewares/errorHandler.js';
+import { apiLimiter } from './middlewares/rateLimit.js';
+import { sanitizeRequest } from './middlewares/sanitize.js';
+import routes from './routes/index.js';
+
+export function createApp() {
+  const app = express();
+
+  app.set('trust proxy', 1); // correct client IPs behind Render/Vercel proxies (rate limits, approval logs)
+  app.disable('x-powered-by');
+
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use(cors({ origin: env.CLIENT_URL.split(',').map((o) => o.trim()), credentials: true }));
+  app.use(compression());
+  if (!env.isTest) app.use(morgan(env.isProduction ? 'combined' : 'dev'));
+
+  // Stripe needs the untouched body to verify its signature, so this route is mounted before JSON parsing.
+  app.post('/api/payments/stripe/webhook', express.raw({ type: 'application/json' }), payments.stripeWebhook);
+
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use(sanitizeRequest);
+  app.use('/api', apiLimiter, routes);
+
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}

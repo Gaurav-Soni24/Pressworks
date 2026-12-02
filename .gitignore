@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# env files — never commit secrets
+.env
+.env.*
+!.env.example
+
+# local database + generated storage
+.mongo-data/
+backend/storage/
+
+# build output
+dist/
+coverage/
+
+# logs / OS
+*.log
+.DS_Store
+Thumbs.db
+
+# assignment source material
+msg.txt
+
+# assignment brief (issued for selection only)
+*.pdf
+!frontend/public/**/*.pdf

@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+/*
+ * Pressworks design tokens — "boutique industrial".
+ * A warm paper base, near-black ink, and one confident vermilion accent that
+ * drives every call to action. Geometric headings (Space Grotesk), a dense,
+ * legible body face (Inter) and a mono face for specs and measurements.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --color-paper: #f4f1ea;
+  --color-surface: #fbfaf6;
+  --color-sunken: #ece8de;
+  --color-ink: #16181a;
+  --color-ink-2: #3b3f44;
+  --color-muted: #6b6f76;
+  --color-faint: #9a9da3;
+  --color-line: #e4dfd3;
+  --color-line-strong: #cfc8b8;
+
+  --color-accent: #e4572e;
+  --color-accent-hover: #cc4721;
+  --color-accent-soft: #fbe6de;
+  --color-accent-ink: #9a3412;
+
+  --color-success: #2f7d5b;
+  --color-success-soft: #e1f0e8;
+  --color-warning: #a86a12;
+  --color-warning-soft: #f8ecd6;
+  --color-danger: #c2362b;
+  --color-danger-soft: #f9e2df;
+  --color-info: #2f5d8a;
+  --color-info-soft: #e2ebf4;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-card: 0 1px 0 rgb(22 24 26 / 0.04), 0 1px 2px rgb(22 24 26 / 0.06);
+  --shadow-pop: 0 12px 32px -8px rgb(22 24 26 / 0.22), 0 2px 6px rgb(22 24 26 / 0.08);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-paper font-sans text-[15px] text-ink antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight text-ink;
+  }
+  ::selection {
+    @apply bg-accent-soft text-ink;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    @apply opacity-40;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Small uppercase mono label used for section eyebrows and spec keys. */
+  .eyebrow {
+    @apply font-mono text-2xs font-medium tracking-[0.14em] text-muted uppercase;
+  }
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}

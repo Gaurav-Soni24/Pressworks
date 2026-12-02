@@ -28,3 +28,6 @@ msg.txt
 backend/storage-test/
 
 .pg-data/
+
+# Claude Code personal settings
+.claude/settings.local.json

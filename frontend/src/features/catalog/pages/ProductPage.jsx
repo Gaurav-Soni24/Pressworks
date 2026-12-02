@@ -12,8 +12,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/cn';
 import { keys } from '@/lib/queryClient';
+import { money, number } from '@/lib/format';
 import { assetApi, catalogApi, orderApi } from '@/services';
 import { ConfiguratorControls } from '../components/ConfiguratorControls';
+import { useWorkImages } from '../hooks/useWorkImages';
 import { configToParams, initialConfiguration } from '../lib';
 
 export default function ProductPage() {
@@ -67,7 +69,7 @@ function ProductConfigurator({ product, templates }) {
   };
 
   return (
-    <div className="container-page py-8 sm:py-10">
+    <div className="container-page pt-8 pb-28 sm:pt-10 lg:pb-10">
       <PageHeader
         breadcrumbs={[
           { label: 'Products', to: '/shop' },
@@ -78,11 +80,14 @@ function ProductConfigurator({ product, templates }) {
         description={product.summary}
       />
 
+      <SpecStrip product={product} />
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
         {/* Preview column */}
         <div className="space-y-6">
-          <div className="relative grid min-h-80 place-items-center overflow-hidden rounded-xl border border-line bg-sunken p-8 sm:min-h-[28rem]">
-            <div className="absolute inset-0 opacity-50" style={{ backgroundImage: 'linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px)', backgroundSize: '24px 24px' }} aria-hidden />
+          <div className="relative grid min-h-80 place-items-center overflow-hidden rounded-lg border border-line bg-sunken px-6 pt-14 pb-12 sm:min-h-[28rem] sm:px-10">
+            <div className="bg-blueprint absolute inset-0 opacity-50 [background-size:24px_24px]" aria-hidden />
+            <span className="absolute top-3 left-3 eyebrow rounded-sm bg-surface/90 px-2 py-1">Live preview</span>
             {preview ? (
               <div className="relative flex h-full max-h-96 w-full items-center justify-center">
                 <ArtworkPreview design={preview} cornerRadiusMm={product.print.cornerRadiusMm} className="max-h-80 w-auto max-w-full sm:max-h-96" title={`${product.name} preview`} />
@@ -126,6 +131,8 @@ function ProductConfigurator({ product, templates }) {
             </section>
           )}
 
+          <MadeHere product={product} />
+
           <section className="grid gap-6 border-t border-line pt-6 sm:grid-cols-2">
             <div>
               <h2 className="text-[13px] font-semibold">About this product</h2>
@@ -153,8 +160,9 @@ function ProductConfigurator({ product, templates }) {
         </div>
 
         {/* Configuration column */}
-        <div className="lg:sticky lg:top-24 lg:self-start">
+        <div id="configure" className="scroll-mt-20 lg:sticky lg:top-24 lg:self-start">
           <Panel className="p-5">
+            <p className="eyebrow mb-4">Configure</p>
             <ConfiguratorControls product={product} config={config} onChange={setConfig} errors={errors} />
             <div className="mt-6 border-t border-line pt-5">
               {price ? <PriceSummary price={price} /> : <Alert tone="warning" title="Check your options">{errors[0]}</Alert>}
@@ -175,7 +183,85 @@ function ProductConfigurator({ product, templates }) {
         </div>
       </div>
 
+      <MobilePriceBar price={price} error={errors[0]} designHref={designHref} valid={valid} />
+
       {uploadOpen && price && <UploadArtworkModal product={product} config={config} price={price} onClose={() => setUploadOpen(false)} />}
+    </div>
+  );
+}
+
+/** At-a-glance production limits, straight from the product record. */
+function SpecStrip({ product }) {
+  const { sizing, quantity, print } = product;
+  const specs = [
+    ['Size range', `${sizing.minMm}–${sizing.maxMm} mm`],
+    ['Materials', number(product.materials.length)],
+    ['Quantity', `${number(quantity.min)}–${number(quantity.max)}`],
+    ['Bleed', `${print.bleedMm} mm`],
+    ['Resolution', `${print.dpi} dpi`],
+    ['Turnaround', `${product.turnaroundDays} days`],
+  ];
+  return (
+    <dl className="-mt-2 mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
+      {specs.map(([k, v]) => (
+        <div key={k} className="bg-surface px-4 py-3">
+          <dt className="eyebrow">{k}</dt>
+          <dd className="num mt-1 font-display text-[15px] font-semibold">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Photos of real jobs made with this product, from the published gallery. */
+function MadeHere({ product }) {
+  const work = useWorkImages();
+  const shots = work.shots.filter((s) => s.item.product?._id === product._id).slice(0, 3);
+  if (!shots.length) return null;
+  return (
+    <section aria-labelledby="made-heading">
+      <div className="flex items-baseline justify-between">
+        <h2 id="made-heading" className="text-[13px] font-semibold">Made in our workshop</h2>
+        <Link to={`/gallery?division=${product.division.key}`} className="text-xs font-medium text-accent-ink hover:underline">
+          More work
+        </Link>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {shots.map((s) => (
+          <figure key={s.item._id} className="overflow-hidden rounded-md border border-line bg-surface">
+            <img src={s.src} alt={s.alt} width={s.width} height={s.height} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+            <figcaption className="px-2.5 py-2">
+              <span className="block truncate text-xs font-medium">{s.alt}</span>
+              {s.item.specs && <span className="block truncate font-mono text-2xs text-muted">{s.item.specs}</span>}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Phones: the total and the primary action stay in reach while the options scroll. */
+function MobilePriceBar({ price, error, designHref, valid }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(22_24_26/0.25)] backdrop-blur-md lg:hidden">
+      <div className="mx-auto flex max-w-xl items-center gap-3">
+        <a href="#configure" className="min-w-0 flex-1" aria-label="Review options and price breakdown">
+          {price ? (
+            <>
+              <span className="num block font-display text-lg leading-tight font-semibold">{money(price.total, price.currency)}</span>
+              <span className="num block truncate text-2xs text-muted">
+                {number(price.quantity)} × {money(price.unitGross, price.currency)} · inc. VAT
+              </span>
+            </>
+          ) : (
+            <span className="line-clamp-2 text-xs text-warning">{error}</span>
+          )}
+        </a>
+        <Button as={valid ? Link : 'button'} to={valid ? designHref : undefined} disabled={!valid} variant="primary" size="lg" icon={PenTool}>
+          Design online
+        </Button>
+      </div>
     </div>
   );
 }

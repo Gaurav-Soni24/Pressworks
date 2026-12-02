@@ -21,6 +21,12 @@
   --color-line: #e4dfd3;
   --color-line-strong: #cfc8b8;
 
+  /* Dark ink surfaces, used sparingly for emphasis sections (process, proofing). */
+  --color-ink-3: #22252a;
+  --color-ink-line: #34383e;
+  --color-on-ink: #f4f1ea;
+  --color-on-ink-muted: #a3a6ab;
+
   --color-accent: #e4572e;
   --color-accent-hover: #cc4721;
   --color-accent-soft: #fbe6de;
@@ -44,10 +50,20 @@
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
+  /* Editorial display scale: fluid, so headlines never overflow a 360px phone. */
+  --text-display-1: clamp(2.375rem, 1.6rem + 3.6vw, 4.5rem);
+  --text-display-1--line-height: 1.02;
+  --text-display-1--letter-spacing: -0.035em;
+  --text-display-2: clamp(1.75rem, 1.35rem + 1.8vw, 2.75rem);
+  --text-display-2--line-height: 1.08;
+  --text-display-2--letter-spacing: -0.025em;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-scale-in: scale-in 200ms cubic-bezier(0.25, 1, 0.5, 1);
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -56,6 +72,10 @@
   @keyframes rise {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.97) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
   }
   @keyframes shimmer {
     0%, 100% { opacity: 0.55; }
@@ -84,6 +104,7 @@
     @apply opacity-40;
   }
   @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
     *, *::before, *::after {
       animation-duration: 1ms !important;
       transition-duration: 1ms !important;
@@ -101,5 +122,24 @@
   }
   .num {
     font-variant-numeric: tabular-nums;
+  }
+  /* Eyebrow with a short accent rule in front — section openers on editorial pages. */
+  .eyebrow-rule {
+    @apply flex items-center gap-3 font-mono text-2xs font-medium tracking-[0.14em] text-muted uppercase before:h-px before:w-8 before:bg-accent before:content-[''];
+  }
+  /* Selective dark section. Pair with text-on-ink / text-on-ink-muted. */
+  .surface-ink {
+    @apply bg-ink text-on-ink;
+  }
+  .surface-ink :is(h1, h2, h3, h4) {
+    @apply text-on-ink;
+  }
+  .surface-ink :is(.eyebrow, .eyebrow-rule) {
+    @apply text-on-ink-muted;
+  }
+  /* Blueprint grid used behind specimens and the designer workspace. */
+  .bg-blueprint {
+    background-image: linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
 }

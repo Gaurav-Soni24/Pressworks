@@ -14,11 +14,12 @@ const VARIANTS = {
 
 const SIZES = {
   xs: 'h-7 px-2.5 text-xs gap-1.5',
-  sm: 'h-8 px-3 text-[13px] gap-1.5',
+  // Small buttons grow to 36px on touch-size screens for an easier tap target.
+  sm: 'h-9 sm:h-8 px-3 text-[13px] gap-1.5',
   md: 'h-10 px-4 text-sm gap-2',
   lg: 'h-12 px-6 text-[15px] gap-2.5',
   icon: 'h-9 w-9 justify-center',
-  'icon-sm': 'h-8 w-8 justify-center',
+  'icon-sm': 'h-9 w-9 sm:h-8 sm:w-8 justify-center',
 };
 
 /**
@@ -38,7 +39,9 @@ export const Button = forwardRef(function Button(
       aria-disabled={disabled || loading || undefined}
       aria-busy={loading || undefined}
       className={cn(
-        'relative inline-flex shrink-0 items-center rounded-md font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 select-none',
+        'relative inline-flex shrink-0 items-center rounded-md font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-quart select-none',
+        // tactile press; link buttons stay put
+        variant !== 'link' && 'active:translate-y-px',
         'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
         VARIANTS[variant],
         SIZES[size],

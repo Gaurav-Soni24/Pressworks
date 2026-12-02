@@ -60,7 +60,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[92vh] w-full animate-rise flex-col rounded-t-lg bg-surface shadow-pop outline-none sm:rounded-lg',
+          'relative flex max-h-[92vh] w-full animate-rise flex-col sm:animate-scale-in rounded-t-lg bg-surface shadow-pop outline-none sm:rounded-lg',
           widths[size],
         )}
       >

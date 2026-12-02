@@ -54,8 +54,9 @@ function SidebarContent() {
           }}
           className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-paper/60 hover:bg-paper/5 hover:text-paper"
         >
-          <LogOut className="h-4 w-4" aria-hidden />
-          Sign out <span className="ml-auto truncate text-xs text-paper/40">{user?.email}</span>
+          <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="shrink-0 whitespace-nowrap">Sign out</span>
+          <span className="ml-auto min-w-0 truncate text-xs text-paper/40">{user?.email}</span>
         </button>
       </div>
     </div>

@@ -13,8 +13,15 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  */
 export function Modal({ open, onClose, title, description, children, footer, size = 'md', dismissible = true }) {
   const ref = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const dismissibleRef = useRef(dismissible);
   const titleId = useId();
   const descId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    dismissibleRef.current = dismissible;
+  });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -25,7 +32,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     (first ?? ref.current)?.focus();
 
     const onKey = (e) => {
-      if (e.key === 'Escape' && dismissible) onClose();
+      if (e.key === 'Escape' && dismissibleRef.current) onCloseRef.current?.();
       if (e.key !== 'Tab' || !ref.current) return;
       const nodes = [...ref.current.querySelectorAll(FOCUSABLE)];
       if (!nodes.length) return;
@@ -44,7 +51,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [open, onClose, dismissible]);
+  }, [open]);
 
   if (!open) return null;
   const widths = { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' };

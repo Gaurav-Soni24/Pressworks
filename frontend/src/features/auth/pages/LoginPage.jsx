@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { AuthCard } from '../components/AuthCard';
-import { homeFor, safeNext } from '../lib';
+import { landingFor, safeNext } from '../lib';
 
 const schema = z.object({
   email: z.email('Enter a valid email'),
@@ -35,7 +35,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const user = await login(values);
-      navigate(next ?? homeFor(user), { replace: true });
+      navigate(landingFor(user, next), { replace: true });
     } catch (err) {
       setError(err.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : err.message);
     }

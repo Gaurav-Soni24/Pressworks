@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
-import { homeFor, safeNext } from '@/features/auth/lib';
+import { landingFor } from '@/features/auth/lib';
 import { PageSpinner } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -30,6 +30,6 @@ export function GuestOnly({ children }) {
   const { user, isLoading } = useAuth();
   const [params] = useSearchParams();
   if (isLoading) return <PageSpinner />;
-  if (user) return <Navigate to={safeNext(params.get('next')) ?? homeFor(user)} replace />;
+  if (user) return <Navigate to={landingFor(user, params.get('next'))} replace />;
   return children;
 }

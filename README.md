@@ -80,3 +80,18 @@ frontend/  features/{catalog,auth,designer,checkout,account,admin}; components/{
 shared/    pricing.js · configuration.js · fitting.js · render.js · pipeline.js · units.js
 notes/     project documentation
 ```
+
+## AI-Assisted Engineering & Token-Efficient Workflow
+
+This project was built rapidly to production standards using a structured, token-efficient AI workflow:
+
+- **Layered instruction files (`AGENTS.md` + scoped `CLAUDE.md`):**
+  - [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md) define non-negotiable rules (no secrets in git, integer-pence pricing, server-side role enforcement, migration discipline, stable API envelopes) once at the root.
+  - Package-level guides ([`backend/CLAUDE.md`](backend/CLAUDE.md) and [`frontend/CLAUDE.md`](frontend/CLAUDE.md)) load **only** when working inside `backend/` or `frontend/`, keeping context small and relevant instead of repeating full-repo explanations on every prompt.
+- **Shared settings & automated verification (`.claude/`):**
+  - Shared project settings live in `.claude/settings.json` (with personal overrides gitignored in `.claude/settings.local.json`).
+  - A custom `/verify` command (`.claude/commands/verify.md`) runs the full test, lint, and production build suite in one pass before any change is considered complete.
+- **Single-source-of-truth architecture (`@pressworks/shared`):**
+  - Pricing, configuration validation, text fitting, SVG layout, and pipeline rules live once in `shared/` and are imported by both frontend and backend—eliminating duplicated logic and reducing review/token overhead.
+- **Fast iteration with manual QA:**
+  - AI was used to scaffold layered modules, write Vitest integration/unit tests (in-memory PGlite + mocked Cloudinary), and quickly diagnose edge cases uncovered during manual testing (such as modal focus-trapping and role-switch redirects).

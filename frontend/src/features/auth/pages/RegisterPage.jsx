@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { AuthCard } from '../components/AuthCard';
-import { homeFor, safeNext } from '../lib';
+import { landingFor, safeNext } from '../lib';
 
 // Mirrors the server's rules so errors show before the round trip; the server still decides.
 const schema = z.object({
@@ -38,7 +38,7 @@ export default function RegisterPage() {
     setError(null);
     try {
       const user = await createAccount({ ...values, company: company || undefined });
-      navigate(next ?? homeFor(user), { replace: true });
+      navigate(landingFor(user, next), { replace: true });
     } catch (err) {
       const fields = Object.entries(err.fieldErrors ?? {});
       if (fields.length) fields.forEach(([field, message]) => setFieldError(field, { message }));

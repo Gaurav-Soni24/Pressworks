@@ -37,8 +37,8 @@ function AccountMenu() {
           label: 'Sign out',
           icon: LogOut,
           onSelect: async () => {
+            navigate('/', { replace: true });
             await logout();
-            navigate('/');
           },
         },
       ]}

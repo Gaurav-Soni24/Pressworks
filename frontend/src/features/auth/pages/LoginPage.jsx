@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
+import { isSupabaseAuthEnabled, supabase } from '@/lib/supabase';
 import { AuthCard } from '../components/AuthCard';
 import { landingFor, safeNext } from '../lib';
 
@@ -19,7 +20,7 @@ const DEMO = [
 ];
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, loginWithSupabase } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -37,6 +38,26 @@ export default function LoginPage() {
       const user = await login(values);
       navigate(landingFor(user, next), { replace: true });
     } catch (err) {
+      if (err.status === 401 && isSupabaseAuthEnabled) {
+        const { data, error: sbError } = await supabase.auth.signInWithPassword({
+          email: values.email,
+          password: values.password,
+        });
+        if (!sbError && data.session?.access_token) {
+          try {
+            const user = await loginWithSupabase({ accessToken: data.session.access_token, password: values.password });
+            navigate(landingFor(user, next), { replace: true });
+            return;
+          } catch (exchangeErr) {
+            setError(exchangeErr.message);
+            return;
+          }
+        }
+        if (sbError?.message?.toLowerCase().includes('email not confirmed')) {
+          setError('Please click the confirmation link in your email before signing in.');
+          return;
+        }
+      }
       setError(err.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : err.message);
     }
   };

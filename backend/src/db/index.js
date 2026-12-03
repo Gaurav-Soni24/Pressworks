@@ -25,12 +25,14 @@ let driver = null;
 
 async function createPgDriver(url) {
   const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(url);
+  const isServerless = Boolean(process.env.VERCEL);
   const pool = new pg.Pool({
     connectionString: url,
-    max: env.DATABASE_POOL_MAX,
+    max: isServerless ? Math.min(env.DATABASE_POOL_MAX, 2) : env.DATABASE_POOL_MAX,
     // Supabase requires TLS; its pooler certificate chain isn't in Node's store.
     ssl: local || env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: false },
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: isServerless ? 5_000 : 30_000,
+    allowExitOnIdle: isServerless,
   });
   pool.on('error', (err) => logger.error('Postgres pool error', err));
   return {

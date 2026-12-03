@@ -21,7 +21,7 @@ export function createApp() {
   app.set('trust proxy', 1); // correct client IPs behind Render/Vercel proxies (rate limits, approval logs)
   app.disable('x-powered-by');
 
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: env.CLIENT_URL.split(',').map((o) => o.trim().replace(/\/+$/, '')), credentials: true }));
   app.use(compression());
   if (!env.isTest) app.use(morgan(env.isProduction ? 'combined' : 'dev'));

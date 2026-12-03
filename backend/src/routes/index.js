@@ -25,6 +25,7 @@ api.get('/health', (_req, res) => res.json({ success: true, message: 'ok', data:
 
 api.post('/auth/register', authLimiter, validate({ body: v.registerSchema }), auth.register);
 api.post('/auth/login', authLimiter, validate({ body: v.loginSchema }), auth.login);
+api.post('/auth/supabase-exchange', authLimiter, validate({ body: v.supabaseExchangeSchema }), auth.supabaseExchange);
 api.post('/auth/logout', auth.logout);
 // Session probe: 200 with user:null for visitors, so a guest page load isn't an error.
 api.get('/auth/me', optionalAuth, auth.me);

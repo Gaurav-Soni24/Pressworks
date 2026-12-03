@@ -15,6 +15,13 @@ export async function login(req, res) {
   ok(res, { user: authService.serializeUser(user), token }, 'Signed in');
 }
 
+export async function supabaseExchange(req, res) {
+  const user = await authService.exchangeSupabaseToken(req.body);
+  const token = authService.signToken(user);
+  authService.setAuthCookie(res, token);
+  ok(res, { user: authService.serializeUser(user), token }, 'Email verified and signed in');
+}
+
 export function logout(_req, res) {
   authService.clearAuthCookie(res);
   ok(res, null, 'Signed out');

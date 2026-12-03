@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
@@ -54,4 +55,44 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
 
 export function serializeUser(user) {
   return { ...user, profileCompleteness: profileCompleteness(user) };
+}
+
+/**
+ * Verifies a Supabase Auth access token (after 6-digit email OTP verification)
+ * and issues our standard httpOnly pw_token cookie against public.users.
+ */
+export async function exchangeSupabaseToken({ accessToken, password }) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    throw new ApiError(503, 'Supabase Auth is not configured on the server');
+  }
+  const baseUrl = env.SUPABASE_URL.replace(/\/+$/, '');
+  const res = await fetch(`${baseUrl}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw ApiError.unauthorized('Invalid or expired Supabase session');
+
+  const sbUser = await res.json();
+  const email = sbUser?.email?.toLowerCase?.().trim();
+  if (!email) throw ApiError.unauthorized('Supabase user has no email');
+  if (!sbUser.email_confirmed_at) throw ApiError.forbidden('Please verify your email OTP first');
+
+  const existing = await users.findByEmail(email);
+  if (existing) {
+    if (!existing.isActive) throw ApiError.forbidden('This account has been deactivated. Contact support.');
+    if (existing.role !== ROLES.CUSTOMER) throw ApiError.forbidden('Cannot sign in to this account via customer signup');
+    await users.touchLogin(existing._id);
+    return existing;
+  }
+
+  const rawName = String(sbUser.user_metadata?.name ?? email.split('@')[0]).trim();
+  const name = rawName.length >= 2 ? rawName.slice(0, 80) : 'Customer';
+  const company = sbUser.user_metadata?.company ? String(sbUser.user_metadata.company).trim().slice(0, 120) : undefined;
+  const rawPassword = password || randomBytes(32).toString('hex');
+  return users.create({
+    name,
+    email,
+    passwordHash: await hashPassword(rawPassword),
+    role: ROLES.CUSTOMER,
+    company,
+  });
 }

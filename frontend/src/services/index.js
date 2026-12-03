@@ -6,6 +6,7 @@ export const authApi = {
   me: () => unwrap(api.get('/auth/me')).then((d) => d.user),
   login: (body) => unwrap(api.post('/auth/login', body)).then((d) => d.user),
   register: (body) => unwrap(api.post('/auth/register', body)).then((d) => d.user),
+  supabaseExchange: (body) => unwrap(api.post('/auth/supabase-exchange', body)).then((d) => d.user),
   logout: () => unwrap(api.post('/auth/logout')),
   updateProfile: (body) => unwrap(api.patch('/auth/me', body)).then((d) => d.user),
   changePassword: (body) => unwrap(api.patch('/auth/me/password', body)),

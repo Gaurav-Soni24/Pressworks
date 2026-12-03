@@ -45,14 +45,20 @@ export function AuthProvider({ children }) {
     return created;
   }, [resetSession]);
 
+  const loginWithSupabase = useCallback(async (payload) => {
+    const signedIn = await authApi.supabaseExchange(payload);
+    resetSession(signedIn);
+    return signedIn;
+  }, [resetSession]);
+
   const logout = useCallback(async () => {
     await authApi.logout();
     resetSession(null);
   }, [resetSession]);
 
   const value = useMemo(
-    () => ({ user: user ?? null, isLoading, isAdmin: user?.role === 'admin', login, register, logout, setUser }),
-    [user, isLoading, login, register, logout, setUser],
+    () => ({ user: user ?? null, isLoading, isAdmin: user?.role === 'admin', login, register, loginWithSupabase, logout, setUser }),
+    [user, isLoading, login, register, loginWithSupabase, logout, setUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

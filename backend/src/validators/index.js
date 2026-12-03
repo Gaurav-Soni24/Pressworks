@@ -35,6 +35,11 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password').max(128),
 });
 
+export const supabaseExchangeSchema = z.object({
+  accessToken: z.string().min(1, 'Missing Supabase access token'),
+  password: password.optional(),
+});
+
 export const profileSchema = z
   .object({
     name: z.string().trim().min(2).max(80),

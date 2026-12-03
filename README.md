@@ -81,17 +81,17 @@ shared/    pricing.js · configuration.js · fitting.js · render.js · pipeline
 notes/     project documentation
 ```
 
-## AI-Assisted Engineering & Token-Efficient Workflow
+## AI-Assisted Engineering Workflow
 
-This project was built rapidly to production standards using a structured, token-efficient AI workflow:
+AI is used here as an **engineering accelerator** rather than just a coding assistant. Repetitive implementation work is automated while keeping full human ownership over problem-solving, system design, integration, and quality assurance.
 
-- **Layered instruction files (`AGENTS.md` + scoped `CLAUDE.md`):**
-  - [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md) define non-negotiable rules (no secrets in git, integer-pence pricing, server-side role enforcement, migration discipline, stable API envelopes) once at the root.
-  - Package-level guides ([`backend/CLAUDE.md`](backend/CLAUDE.md) and [`frontend/CLAUDE.md`](frontend/CLAUDE.md)) load **only** when working inside `backend/` or `frontend/`, keeping context small and relevant instead of repeating full-repo explanations on every prompt.
-- **Shared settings & automated verification (`.claude/`):**
-  - Shared project settings live in `.claude/settings.json` (with personal overrides gitignored in `.claude/settings.local.json`).
-  - A custom `/verify` command (`.claude/commands/verify.md`) runs the full test, lint, and production build suite in one pass before any change is considered complete.
-- **Single-source-of-truth architecture (`@pressworks/shared`):**
-  - Pricing, configuration validation, text fitting, SVG layout, and pipeline rules live once in `shared/` and are imported by both frontend and backend—eliminating duplicated logic and reducing review/token overhead.
-- **Fast iteration with manual QA:**
-  - AI was used to scaffold layered modules, write Vitest integration/unit tests (in-memory PGlite + mocked Cloudinary), and quickly diagnose edge cases uncovered during manual testing (such as modal focus-trapping and role-switch redirects).
+### Development Approach
+1. **Architecture & Decomposition First:** Requirements are understood, technical decisions and system architecture are defined, and complex problems are broken down into small, manageable tasks before delegating implementation-heavy work to AI tools (such as Claude or ChatGPT).
+2. **High-Context, Small-Iteration Prompting:** Instead of generic prompts, AI is given targeted context—existing code structure, technical constraints, and expected outcomes—and worked in small iterations to keep token usage lean and output predictable.
+3. **Reusable Context & Documentation:** Project knowledge is persisted in [`notes/`](notes/README.md), [`AGENTS.md`](AGENTS.md), and scoped [`CLAUDE.md`](CLAUDE.md) files ([`backend/CLAUDE.md`](backend/CLAUDE.md), [`frontend/CLAUDE.md`](frontend/CLAUDE.md)) so AI never has to rediscover the entire codebase on every task.
+
+### Engineering Ownership & Responsibilities
+- **Requirements & Architecture:** Defining scope, system boundaries, tech stack, and shared contracts (`@pressworks/shared` for pricing, validation, fitting, and layout).
+- **Task Breakdown & Context:** Splitting features into focused increments with clear constraints and acceptance criteria.
+- **Integration:** Connecting modules, APIs, Supabase Postgres migrations, Cloudinary storage, Stripe/demo payments, and the server-side print-file render engine.
+- **Review, Debugging & QA:** Reviewing all generated code, debugging edge cases, validating server-side role/security boundaries, checking performance, and running automated verification (`.claude/commands/verify.md` — Vitest with PGlite, ESLint/oxlint, and production builds).

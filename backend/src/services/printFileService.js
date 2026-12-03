@@ -158,5 +158,8 @@ export async function generatePrintFiles(orderId) {
  * instantly. A queue (BullMQ + Redis) is the drop-in upgrade at scale.
  */
 export function queuePrintFiles(orderId) {
+  if (process.env.VERCEL) {
+    return generatePrintFiles(orderId).catch((err) => logger.error('Print job crashed', err));
+  }
   setImmediate(() => generatePrintFiles(orderId).catch((err) => logger.error('Print job crashed', err)));
 }

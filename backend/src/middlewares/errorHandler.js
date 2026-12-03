@@ -37,6 +37,7 @@ function normalise(err) {
 }
 
 export function errorHandler(err, req, res, _next) {
+  res.setHeader('Cache-Control', 'no-store');
   const apiError = normalise(err);
   if (!apiError) {
     logger.error(`${req.method} ${req.originalUrl}`, err);

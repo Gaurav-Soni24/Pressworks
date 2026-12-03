@@ -29,9 +29,7 @@ export default function RegisterPage() {
   const next = safeNext(params.get('next'));
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
-  const [pendingOtp, setPendingOtp] = useState(null);
-  const [otp, setOtp] = useState('');
-  const [verifying, setVerifying] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState(null);
   const [resending, setResending] = useState(false);
 
   const {
@@ -49,7 +47,10 @@ export default function RegisterPage() {
       const { data, error: sbError } = await supabase.auth.signUp({
         email: values.email,
         password: values.password,
-        options: { data: { name: values.name, company: company || undefined } },
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: { name: values.name, company: company || undefined },
+        },
       });
       if (sbError) {
         setError(sbError.message);
@@ -64,9 +65,8 @@ export default function RegisterPage() {
         }
         return;
       }
-      setPendingOtp({ email: values.email, password: values.password });
-      setOtp('');
-      setNotice(`We sent a 6-digit verification code to ${values.email}.`);
+      setPendingEmail(values.email);
+      setNotice(`We sent a confirmation link to ${values.email}. Click the link in your email to verify and sign in.`);
       return;
     }
 
@@ -80,62 +80,33 @@ export default function RegisterPage() {
     }
   };
 
-  const onVerifyOtp = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    const token = otp.trim();
-    if (!/^\d{6}$/.test(token)) {
-      setError('Enter the 6-digit verification code from your email.');
-      return;
-    }
-    setVerifying(true);
-    try {
-      const { data, error: sbError } = await supabase.auth.verifyOtp({
-        email: pendingOtp.email,
-        token,
-        type: 'signup',
-      });
-      if (sbError) {
-        setError(sbError.message);
-        return;
-      }
-      if (!data.session?.access_token) {
-        setError('Verification succeeded, but no session was returned. Try signing in.');
-        return;
-      }
-      const user = await loginWithSupabase({ accessToken: data.session.access_token, password: pendingOtp.password });
-      navigate(landingFor(user, next), { replace: true });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setVerifying(false);
-    }
-  };
-
   const onResend = async () => {
     setError(null);
     setNotice(null);
     setResending(true);
     try {
-      const { error: sbError } = await supabase.auth.resend({ type: 'signup', email: pendingOtp.email });
+      const { error: sbError } = await supabase.auth.resend({
+        type: 'signup',
+        email: pendingEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
       if (sbError) setError(sbError.message);
-      else setNotice(`A new 6-digit code was sent to ${pendingOtp.email}.`);
+      else setNotice(`A new confirmation link was sent to ${pendingEmail}.`);
     } finally {
       setResending(false);
     }
   };
 
-  if (pendingOtp) {
+  if (pendingEmail) {
     return (
       <AuthCard
-        title="Verify your email"
-        description={`Enter the 6-digit code sent to ${pendingOtp.email} to activate your account.`}
+        title="Check your email"
+        description={`Click the confirmation link we sent to ${pendingEmail} to activate your account and open your dashboard.`}
         footer={
           <button
             type="button"
             onClick={() => {
-              setPendingOtp(null);
+              setPendingEmail(null);
               setError(null);
               setNotice(null);
             }}
@@ -145,32 +116,13 @@ export default function RegisterPage() {
           </button>
         }
       >
-        <form onSubmit={onVerifyOtp} noValidate className="space-y-4">
+        <div className="space-y-4">
           {error && <Alert tone="danger">{error}</Alert>}
           {notice && <Alert tone="success">{notice}</Alert>}
-          <Field label="6-digit verification code" required>
-            {(p) => (
-              <Input
-                {...p}
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="123456"
-                autoFocus
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="font-mono tracking-[0.25em]"
-              />
-            )}
-          </Field>
-          <Button type="submit" variant="primary" size="lg" loading={verifying} className="w-full justify-center">
-            Verify &amp; continue
+          <Button type="button" variant="secondary" size="lg" loading={resending} onClick={onResend} className="w-full justify-center">
+            Resend confirmation link
           </Button>
-          <Button type="button" variant="ghost" size="sm" loading={resending} onClick={onResend} className="w-full justify-center">
-            Resend code
-          </Button>
-        </form>
+        </div>
       </AuthCard>
     );
   }

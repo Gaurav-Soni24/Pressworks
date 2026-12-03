@@ -13,6 +13,7 @@ const ProductPage = lazy(() => import('@/features/catalog/pages/ProductPage'));
 const GalleryPage = lazy(() => import('@/features/catalog/pages/GalleryPage'));
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
+const AuthCallbackPage = lazy(() => import('@/features/auth/pages/AuthCallbackPage'));
 const NotFoundPage = lazy(() => import('@/features/catalog/pages/NotFoundPage'));
 
 const DesignerPage = lazy(() => import('@/features/designer/pages/DesignerPage'));
@@ -49,6 +50,7 @@ export function AppRoutes() {
           <Route path="gallery" element={<GalleryPage />} />
           <Route path="login" element={<GuestOnly><LoginPage /></GuestOnly>} />
           <Route path="register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
+          <Route path="auth/callback" element={<AuthCallbackPage />} />
           <Route element={<RequireAuth />}>
             <Route path="checkout/:orderId" element={<CheckoutPage />} />
             <Route path="checkout/:orderId/pay" element={<DemoPaymentPage />} />

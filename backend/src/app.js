@@ -22,7 +22,7 @@ export function createApp() {
   app.disable('x-powered-by');
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
-  app.use(cors({ origin: env.CLIENT_URL.split(',').map((o) => o.trim()), credentials: true }));
+  app.use(cors({ origin: env.CLIENT_URL.split(',').map((o) => o.trim().replace(/\/+$/, '')), credentials: true }));
   app.use(compression());
   if (!env.isTest) app.use(morgan(env.isProduction ? 'combined' : 'dev'));
 

@@ -17,7 +17,10 @@ const schema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('7d'),
-  CLIENT_URL: z.string().url().default('http://localhost:5173'),
+  CLIENT_URL: z
+    .string()
+    .default('http://localhost:5173')
+    .refine((val) => val.split(',').every((u) => z.string().url().safeParse(u.trim()).success), 'CLIENT_URL must be one or more valid URLs'),
   // File storage: Cloudinary (private assets) when deployed, local disk for tests/offline dev.
   STORAGE_DRIVER: z.enum(['cloudinary', 'local']).default('local'),
   STORAGE_DIR: z.string().default(path.join(backendRoot, 'storage')),

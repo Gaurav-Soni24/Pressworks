@@ -31,3 +31,5 @@ backend/storage-test/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+notes/

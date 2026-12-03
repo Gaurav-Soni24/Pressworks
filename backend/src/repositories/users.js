@@ -14,6 +14,8 @@ const PROFILE_COLUMNS = {
 
 export const findById = async (id) => toUser(await one('select * from users where id = $1', [id]));
 
+export const findByEmail = async (email) => toUser(await one('select * from users where email = $1', [email.toLowerCase()]));
+
 /** Includes the (non-enumerable) password hash — for credential checks only. */
 export const findByEmailWithHash = async (email) =>
   toUser(await one('select * from users where email = $1', [email.toLowerCase()]), { withHash: true });
